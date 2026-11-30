@@ -99,6 +99,7 @@ from forge.proxy.model_routes import (
     effective_proxy_model_maps,
     model_for_zdr_policy,
     openrouter_zdr_fallbacks,
+    requested_proxy_model_maps,
 )
 from forge.proxy.passthrough_ingress import handle_anthropic_passthrough
 from forge.proxy.ports import (
@@ -1962,11 +1963,16 @@ async def root(request: Request):
     if source:
         endpoints["responses"] = build_intercept_capability_section(OPENAI_RESPONSES_PASSTHROUGH, "passthrough", False)
     if source and source.id == "openrouter":
+        requested_tiers, requested_alternatives = requested_proxy_model_maps(config.proxy)
         runtime_section["responses_policy"] = {
             "on_unreported_cost": config.proxy.costs.on_unreported_cost or "reject",
             "cost_scope": "openrouter_credit",
             "unreported_cost_observed": bool(cost_tracker and cost_tracker.responses_cost_unreported),
             "requested_default_model": configured_tier_models.get(default_tier) if default_tier else None,
+            # Pre-ZDR maps: a Codex launch resolves a short name to the slug it requests, and dispatch
+            # then applies zdr_fallbacks, so a fallback stays visible as requested != dispatched.
+            "requested_tier_mappings": requested_tiers,
+            "requested_model_alternatives": requested_alternatives,
             "required_zdr": not provider_config.allow_non_zdr,
             "zdr_fallbacks": _openrouter_zdr_fallbacks(provider_config) if not provider_config.allow_non_zdr else {},
         }

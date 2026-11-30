@@ -262,10 +262,10 @@ without the previous session's journals.
 plans, journals, reports, transfer snapshots and author-edited transfer notes. Native Claude transcripts/subagent logs
 and Codex rollouts remain unchanged. The removed `--keep-transcripts` option is no longer needed.
 
-`forge session purge <name>` previews the additional native files it can verify. Review the grouped absolute paths and
-exclusions, then use `--yes` to apply. `--json` emits a read-only preview. Adopted conversations are included and
-labelled as created outside Forge. Purge supports the verified Claude 2.1.245 and Codex 0.162.1 layouts; unsupported or
-ambiguous files refuse removal.
+`forge session purge <name>` previews the additional native files it can verify. Review the grouped absolute native
+paths, then use `--yes` to apply. `--json` emits a read-only preview. Adopted conversations are included and labelled as
+created outside Forge. Purge supports the verified Claude 2.1.245 and Codex 0.162.1 layouts; unsupported or ambiguous
+files refuse removal.
 
 Both verbs refuse existing dependent sessions, including inactive children, borrowed plans and supervisor bindings.
 Active sessions and live workers also block cleanup. Purge additionally requires a successful native process census and
@@ -280,10 +280,10 @@ Forge project to see its sessions. Both bulk cleanup commands require a local `.
 `--forge-root`. Every target is admitted before cleanup starts. Dependent targets stay refused for that batch even if
 another selected session is removed. Any refusal or failure produces a nonzero exit. An empty project succeeds.
 
-Both bulk previews name the sessions selected for removal and explain each refusal. They summarize routine Forge files
-and list worktrees, branches, user-authored transfer notes and external files. `purge --all` also shows each native
-path, including which conversations were created outside Forge. Add `--verbose` to either command for each session's
-full inventory and exclusions.
+Named and bulk delete, purge and age-based clean previews group sessions by their owning project and explain refusals.
+They summarize routine Forge files and list affected worktrees, branches, user-authored transfer notes and external
+files. Purge also shows each selected native path, including conversations created outside Forge. Use `--verbose` for
+individual Forge paths and exclusions.
 
 You can run `session list` while another project is cleaning up. When the shared index is busy, Forge shows a snapshot
 of confirmed sessions and prints a hint on stderr, including with `--json`. Sessions being created and older records
@@ -622,7 +622,9 @@ the existing conversation in place after the previous launch has ended.
 ### Set effort or runtime flags for one launch
 
 `start`, `resume`, `fork`, and `incognito` accept `--effort` and a `--` tail that Forge appends to the runtime command
-for that launch only. Nothing is saved, so a later bare resume uses the runtime default again.
+for that launch only. Forge does not save them, so a later bare resume uses the runtime default again. The model on a
+proxy-backed Codex session is the exception: once a turn completes, a bare resume replays the model that turn requested,
+whether it came from Forge `--model`, `-- -m`, or the TUI. See [managed sessions](codex_proxy.md#managed-sessions).
 
 ```bash
 forge session start auth-refactor --effort high -- --add-dir ../shared
@@ -631,9 +633,9 @@ forge session resume impl --effort xhigh -- -m gpt-5.5   # Codex session
 
 Claude accepts `low|medium|high|xhigh|max`; Codex accepts `none|minimal|low|medium|high|xhigh|max`, and the model may
 reject unsupported levels. Forge reserves runtime `--worktree`, Claude `--model`/`--bare`, and Codex sandbox (including
-`--yolo`), provider, remote, and persistence flags. Advisory-authority launches accept only `--effort`, since flags can
-disable authority hooks; `--no-launch` rejects both. For translated proxy routes, see
-[launch effort](proxy.md#launch-effort-on-translated-routes).
+`--yolo`), provider, remote, and persistence flags. Advisory-authority launches refuse the `--` tail, since runtime
+flags can disable authority hooks; `--effort` and Codex `--model` remain available. `--no-launch` rejects both
+`--effort` and the tail. For translated proxy routes, see [launch effort](proxy.md#launch-effort-on-translated-routes).
 
 Codex passthrough accepts options and their values, not subcommands, thread ids, or prompt text. Select the managed
 session with `forge session resume` and use `--task` for a prompt. For a Codex option Forge does not recognize, attach
@@ -1092,8 +1094,10 @@ remains `unknown` when Forge has no payer evidence.
 
 Selecting a non-Claude model can create or start a paid proxy. `--no-launch --model ...` still resolves/starts the route
 and persists intent, but invokes no child and writes no route event; the proxy remains independently managed. A
-non-Claude main-session route cannot combine with `--subprocess-proxy`. Explicit sidecar/host-proxy modes and Codex
-sessions reject this model-route surface, while `session adopt --model` remains a Claude-only native-conversation pin.
+non-Claude main-session route cannot combine with `--subprocess-proxy`. Explicit sidecar/host-proxy modes reject this
+route selection. Codex start and resume accept `--model` on the chosen provider as described in the
+[Codex proxy guide](codex_proxy.md#managed-sessions). `session adopt --model` remains a Claude-only native-conversation
+pin.
 
 Forge `--model` is distinct from Claude Code's `/model`. The CLI flag decides durable routing before process launch;
 `/model` changes Claude-native state inside the running conversation. For proxy-mode alternatives and tier ownership,

@@ -57,7 +57,11 @@ from .purge_native import (
 )
 from .store import SessionStore
 from .validation import validate_name
-from .workers import SessionWorkerLeaseStatus, inspect_session_workers
+from .workers import (
+    ABANDONED_LEASE_RECOVERY,
+    SessionWorkerLeaseStatus,
+    inspect_session_workers,
+)
 
 MAX_RETRY_BYTES = 8 * 1024 * 1024
 
@@ -187,6 +191,7 @@ def plan_session_deletion(
     delete_branch: bool = False,
     force: bool = False,
     discard_abandoned_leases: bool = False,
+    detailed_worker_refusals: bool = False,
 ) -> SessionDeletionPlan:
     """Select content and refusals without repairing manifests, indexes or queues."""
     from .manager import SessionManager
@@ -307,7 +312,9 @@ def plan_session_deletion(
         branch=branch,
         notes=tuple(notes),
     )
-    refusals.extend(_admission_refusals(index, plan, workers=workers))
+    refusals.extend(
+        _admission_refusals(index, plan, workers=workers, detailed_worker_refusals=detailed_worker_refusals)
+    )
     return replace(plan, refusals=tuple(dict.fromkeys(refusals)))
 
 
@@ -421,6 +428,7 @@ def _admission_refusals(
     *,
     reviewer_leases_held: bool = False,
     workers: tuple[SessionWorkerLeaseStatus, ...] | None = None,
+    detailed_worker_refusals: bool = False,
 ) -> tuple[str, ...]:
     reasons: list[str] = []
     if not reviewer_leases_held:
@@ -449,6 +457,7 @@ def _admission_refusals(
             workers = inspect_session_workers(plan.forge_root, plan.name, plan.instance_id)
         selected = plan.content.abandoned_worker_leases
         blockers = []
+        abandoned: list[SessionWorkerLeaseStatus] = []
         for worker in workers:
             if worker.abandoned and worker.path in selected:
                 continue
@@ -456,8 +465,16 @@ def _admission_refusals(
                 blockers.append(
                     f"Abandoned lease outside the saved inventory: {worker.path}; inspect it before retrying"
                 )
+            elif worker.abandoned and not detailed_worker_refusals:
+                abandoned.append(worker)
             else:
                 blockers.append(worker.refusal)
+        if len(abandoned) == 1:
+            blockers.append(abandoned[0].refusal)
+        elif abandoned:
+            blockers.append(
+                f"{len(abandoned)} abandoned leases in {abandoned[0].path.parent}; {ABANDONED_LEASE_RECOVERY}"
+            )
         if blockers:
             reasons.append("Session worker leases prevent cleanup: " + "; ".join(blockers))
     dependencies = find_cleanup_dependencies(

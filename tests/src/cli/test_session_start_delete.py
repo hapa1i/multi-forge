@@ -747,7 +747,7 @@ class TestSessionDelete:
         assert "Remove worktree:" in result.output
         assert "lose their original directory" in result.output
         assert "Remove branch: subject-branch" in result.output
-        assert (str(artifact) in result.output) == (selector == "subject")
+        assert str(artifact) not in result.output
         assert artifact.exists()
         assert worktree.exists()
 

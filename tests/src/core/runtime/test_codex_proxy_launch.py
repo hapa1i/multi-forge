@@ -4,9 +4,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
 import forge.core.runtime.codex_proxy_launch as launch
 import forge.proxy.proxy_orchestrator as proxies
+from forge.config.loader import get_template_path
 from forge.core.runtime.codex_preflight import CodexPreflight
 from forge.session.models import ProxyIntent
 
@@ -27,7 +29,39 @@ MAPPED = "uncatalogued/fallback"
     ],
 )
 def test_openrouter_catalog_model_argument(name, slug):
-    assert launch.expand_openrouter_model_arg(("-m", name)) == ("-m", slug)
+    assert launch.expand_openrouter_model_arg(("-m", name), {}) == ("-m", slug)
+
+
+@pytest.mark.parametrize(
+    "args,reference,template",
+    [
+        (("-m", "gemini-carbon"), "google/gemini-4-carbon", "openrouter-gemini"),
+        (("-c", 'model="google/gemini-4-carbon"'), "google/gemini-4-carbon", "openrouter-gemini"),
+        (("--model", "kimi-k3.1-pro"), "moonshotai/kimi-k3.1-pro", "openrouter-kimi"),
+        (("-m", "claude-opus"), "claude-opus-5-5", "openrouter-anthropic"),
+        (("-m", "fable"), "claude-fable-5-2", "openrouter-anthropic"),
+        (("-m", "claude-opus-4-7"), "claude-opus-4-7", None),  # no shipped template serves it
+    ],
+)
+def test_direct_codex_identifies_another_providers_catalog_model(args, reference, template):
+    foreign = launch.foreign_direct_codex_model(args)
+    assert foreign is not None
+    assert (foreign.reference, foreign.template) == (reference, template)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("-m", "astra"),
+        ("-m", "gpt-5.5"),
+        ("-m", "gpt-6.2-astra-pro"),
+        ("-m", "gpt-native-preview"),  # uncatalogued names stay native IDs
+        ("-m", "gemini-3.1-pro-preview-customtools"),  # no route proves its provider
+        ("--search",),
+    ],
+)
+def test_direct_codex_passes_openai_and_unproven_models(args):
+    assert launch.foreign_direct_codex_model(args) is None
 
 
 @pytest.mark.parametrize(
@@ -36,27 +70,66 @@ def test_openrouter_catalog_model_argument(name, slug):
 )
 def test_full_slugs_and_names_without_an_openrouter_route_remain_literal(name):
     args = (f"--model={name}",)
-    assert launch.expand_openrouter_model_arg(args) == args
+    assert launch.expand_openrouter_model_arg(args, {}) == args
 
 
 def test_only_the_winning_model_option_is_expanded():
     prior = ("-c", 'model="gemini-carbon"')
     config = "--config=model='gemini-neon'"
     tail = ("--", "-m", "gemini-argon")
-    assert launch.expand_openrouter_model_arg((*prior, config, *tail)) == (
+    assert launch.expand_openrouter_model_arg((*prior, config, *tail), {}) == (
         *prior,
         "-c",
         'model="google/gemini-4-neon"',
         *tail,
     )
-    assert launch.expand_openrouter_model_arg((*prior, "-m=gemini-hydrogen", config, *tail)) == (
+    assert launch.expand_openrouter_model_arg((*prior, "-m=gemini-hydrogen", config, *tail), {}) == (
         *prior,
         "-m",
         "google/gemini-4-hydrogen",
         config,
         *tail,
     )
-    assert launch.expand_openrouter_model_arg(("gemini-neon", *tail)) == ("gemini-neon", *tail)
+    assert launch.expand_openrouter_model_arg(("gemini-neon", *tail), {}) == ("gemini-neon", *tail)
+
+
+def _anthropic_requested_maps():
+    """The shipped openrouter-anthropic maps, as the listener publishes them before ZDR mapping."""
+    config = yaml.safe_load(get_template_path("openrouter-anthropic").read_text())["proxy"]["openrouter"]
+    return {"requested_tier_mappings": config["tiers"], "requested_model_alternatives": config["model_alternatives"]}
+
+
+@pytest.mark.parametrize(
+    "args,slug",
+    [
+        (("-m", "claude-opus"), "anthropic/claude-opus-5.5"),  # tier default with the same identity
+        (("-m", "opus"), "anthropic/claude-opus-5.5"),
+        (("--model", "sonnet"), "anthropic/claude-sonnet-5.5"),
+        (("-m", "fable"), "anthropic/claude-fable-5.2"),  # alternative; dispatch applies the ZDR fallback
+        (("-c", 'model="claude-sonnet-4-6"'), "anthropic/claude-sonnet-4.6"),
+    ],
+)
+def test_openrouter_proxy_maps_resolve_models_without_an_openrouter_route(args, slug):
+    expanded = launch.expand_openrouter_model_arg(args, _anthropic_requested_maps())
+    assert launch.passthrough_model(expanded) == slug
+
+
+def test_older_listener_and_unserved_names_stay_literal():
+    assert launch.expand_openrouter_model_arg(("-m", "claude-opus"), {}) == ("-m", "claude-opus")
+    for name in ("claude-haiku-3", "private-deployment"):
+        assert launch.expand_openrouter_model_arg(("-m", name), _anthropic_requested_maps()) == ("-m", name)
+
+
+def test_catalog_route_precedes_proxy_maps_and_exact_keys_need_no_catalog():
+    policy = {"requested_model_alternatives": {"opus": {"gemini-carbon": "vendor/other", "my-fast": "vendor/fast"}}}
+    assert launch.expand_openrouter_model_arg(("-m", "gemini-carbon"), policy) == ("-m", "google/gemini-4-carbon")
+    assert launch.expand_openrouter_model_arg(("-m", "my-fast"), policy) == ("-m", "vendor/fast")
+
+
+def test_conflicting_tier_mappings_refuse_instead_of_choosing():
+    policy = {"requested_model_alternatives": {"opus": {"claude-opus-5": "a/x"}, "sonnet": {"claude-opus-5": "a/y"}}}
+    with pytest.raises(ValueError, match="maps claude-opus-5 to a/x and a/y"):
+        launch.expand_openrouter_model_arg(("-m", "claude-opus-5"), policy)
 
 
 @pytest.fixture
@@ -100,6 +173,15 @@ def test_managed_creation_resolves_template_and_model_precedence(proxy):
     assert preflight.proxy_responses == "proxy_supported"
     assert (selected.requested_model, selected.dispatched_model) == (REQUESTED, MAPPED)
     assert selected.notices == (f"OpenRouter ZDR fallback: requested {REQUESTED}, dispatching {MAPPED}.",)
+
+
+@pytest.mark.parametrize("provider,expected", [("openrouter", "google/gemini-4-carbon"), ("litellm", "gemini-carbon")])
+@pytest.mark.parametrize("args", [("-m", "gemini-carbon"), ("--config=model='gemini-carbon'",)])
+def test_managed_launch_commits_the_model_passed_to_codex(proxy, provider, expected, args):
+    proxy.listener.return_value = proxies.ResponsesListener("default", {}, provider, provider)
+    _, launch_plan = launch.resolve_codex_proxy_launch(proxy_name="primary", extra_args=args)
+    assert launch_plan.requested_model == launch_plan.dispatched_model == expected
+    assert launch.passthrough_model(launch_plan.client_args(args)) == expected
 
 
 def test_resume_inspects_only_the_recorded_listener_and_replays_exact_slug(proxy):

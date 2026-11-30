@@ -47,7 +47,7 @@ session = cast(click.Group, _session_untyped)  # type: ignore[has-type]  # circu
     help="Delete all sessions in this Forge project",
 )
 @click.option("--yes", "-y", is_flag=True, help="Skip the confirmation prompt")
-@click.option("--verbose", "-v", is_flag=True, help="Show the full per-session inventory and results with --all")
+@click.option("--verbose", "-v", is_flag=True, help="Show the full per-session inventory and results")
 @click.option("--force", "-f", is_flag=True, help="Allow dirty worktree removal and clear abandoned worker leases")
 @click.option("--keep-worktree", "-K", is_flag=True, help="Preserve worktree directory")
 @click.option(
@@ -86,7 +86,7 @@ def delete(
         purge=False,
         as_json=False,
         explicit_root=forge_root,
-        compact=delete_all and not verbose,
+        compact=not verbose,
     )
 
 
@@ -106,7 +106,7 @@ def delete(
     help="Remove the previewed Forge and native conversation files",
 )
 @click.option("--json", "as_json", is_flag=True, help="Output the read-only preview as JSON")
-@click.option("--verbose", "-v", is_flag=True, help="Show the full per-session inventory and results with --all")
+@click.option("--verbose", "-v", is_flag=True, help="Show the full per-session inventory and results")
 @click.option("--force", "-f", is_flag=True, help="Allow dirty worktree removal and clear abandoned worker leases")
 @click.option("--keep-worktree", "-K", is_flag=True, help="Preserve worktree directory")
 @click.option(
@@ -146,7 +146,7 @@ def purge(
         purge=True,
         as_json=as_json,
         explicit_root=forge_root,
-        compact=purge_all and not verbose,
+        compact=not verbose,
     )
 
 
@@ -215,7 +215,23 @@ def print_deletion_plan(plan: SessionDeletionPlan) -> None:
         console.print(f"  Refused: {reason}", style="yellow", markup=False, soft_wrap=True)
 
 
-def _print_bulk_preview(root: str, mode: str, admitted: list[SessionDeletionPlan]) -> None:
+def print_cleanup_plans(plans: Sequence[SessionDeletionPlan], *, compact: bool) -> None:
+    """Render cleanup in each target's owning project, including cross-project selections."""
+    if not compact:
+        for plan in plans:
+            print_deletion_plan(plan)
+        return
+    by_root: dict[str, list[SessionDeletionPlan]] = {}
+    for plan in plans:
+        by_root.setdefault(plan.forge_root, []).append(plan)
+    for root, group in by_root.items():
+        _print_project_preview(root, group[0].mode, [plan for plan in group if not plan.refusals])
+        for plan in group:
+            for reason in plan.refusals:
+                print_cleanup_refusal(plan.name, reason)
+
+
+def _print_project_preview(root: str, mode: str, admitted: list[SessionDeletionPlan]) -> None:
     console.print(f"[bold]Forge project[/bold] {escape(root)}", soft_wrap=True)
     if not admitted:
         return
@@ -317,6 +333,7 @@ def _run_cleanup(
                     delete_branch=delete_branch,
                     force=force,
                     discard_abandoned_leases=force,
+                    detailed_worker_refusals=as_json or not compact,
                 )
             )
         except (
@@ -343,20 +360,11 @@ def _run_cleanup(
             )
         )
     else:
-        if compact and targets and root is not None:
-            _print_bulk_preview(root, mode, admitted)
-            for plan in plans:
-                for reason in plan.refusals:
-                    print_cleanup_refusal(plan.name, reason)
-            if not yes:
-                print_tip(
-                    "Use --verbose for individual paths and per-session exclusions.",
-                    blank_before=False,
-                    console=console,
-                )
-        else:
-            for plan in plans:
-                print_deletion_plan(plan)
+        print_cleanup_plans(plans, compact=compact)
+        if compact and plans and not yes:
+            print_tip(
+                "Use --verbose for individual paths and per-session exclusions.", blank_before=False, console=console
+            )
         for refusal in refused:
             print_cleanup_refusal(str(refusal["name"]), str(refusal["reason"]))
         if not targets:
@@ -376,7 +384,7 @@ def _run_cleanup(
                 console=err_console,
                 transient=True,
             )
-            if compact and err_console.is_terminal
+            if compact and len(admitted) > 1 and err_console.is_terminal
             else admitted
         )
         for plan in to_apply:
@@ -389,9 +397,9 @@ def _run_cleanup(
                     print_error(escape(f"{plan.name}: {exc}"))
                 failed += 1
             else:
-                if not compact:
+                if not compact or (not all_sessions and len(targets) == 1):
                     console.print(f"{past_tense} session [green]{escape(plan.name)}[/green]")
-        if compact:
+        if compact and (all_sessions or len(targets) > 1):
             completed = len(targets) - failed
             console.print(f"{past_tense} {completed} {'session' if completed == 1 else 'sessions'}.")
     if failed:

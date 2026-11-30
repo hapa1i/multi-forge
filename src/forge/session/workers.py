@@ -27,6 +27,7 @@ from .index import IndexStore
 SESSION_INSTANCE_ENV = "FORGE_SESSION_INSTANCE"
 SIDECAR_LEASE_ENV = "FORGE_SIDECAR_WORKER_LEASE"
 SIDECAR_LEASE_MOUNT = "/run/forge/session-workers"
+ABANDONED_LEASE_RECOVERY = "inspect native subprocesses before using --force to clear abandoned leases"
 _SIDECAR_LEASE_LABEL = "sidecar runtime"
 _log = logging.getLogger(__name__)
 
@@ -280,8 +281,7 @@ def inspect_session_workers(
             workers.append(
                 SessionWorkerLeaseStatus(
                     path,
-                    f"{lease.label}: worker exited without releasing lease {path}; "
-                    "inspect native subprocesses or use --force to clear the abandoned lease during session cleanup",
+                    f"{lease.label}: worker exited without releasing lease {path}; {ABANDONED_LEASE_RECOVERY}",
                     abandoned=True,
                 )
             )

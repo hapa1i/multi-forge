@@ -1740,6 +1740,29 @@ def test_direct_launch_requires_live_policy_even_with_capability(shape):
         read_responses_launch("http://x")
 
 
+@pytest.mark.parametrize(
+    "maps,valid",
+    [
+        ({"requested_tier_mappings": {"opus": "anthropic/claude-opus-5.5"}}, True),
+        ({"requested_model_alternatives": {"opus": {"fable": "anthropic/claude-fable-5.2"}}}, True),
+        ({"requested_tier_mappings": ["anthropic/claude-opus-5.5"]}, False),
+        ({"requested_model_alternatives": {"opus": "anthropic/claude-fable-5.2"}}, False),
+        ({"requested_model_alternatives": {"opus": {"fable": None}}}, False),
+    ],
+)
+def test_requested_model_maps_are_optional_but_must_be_well_formed(openrouter_responses_policy, maps, valid):
+    policy = {**openrouter_responses_policy, **maps}
+    body = _capable_root_body(
+        wire_shape="openai_translated", provider="openrouter", runtime={"responses_policy": policy}
+    )
+    with _patch_root(body=body):
+        if valid:
+            assert read_responses_launch("http://x")[1] == policy
+        else:
+            with pytest.raises(ProxyNotResponsesCapableError, match="incomplete OpenRouter Responses policy"):
+                read_responses_launch("http://x")
+
+
 def test_unsupported_responses_smoke_ends_before_generation(monkeypatch):
     from forge.proxy import proxy_orchestrator as orch
 

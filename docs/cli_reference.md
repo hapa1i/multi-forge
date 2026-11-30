@@ -159,9 +159,9 @@ update of an already tracked package can be repaired by sync.
 | `forge session authority clear <name>`  | Remove the complete authority designation from an inactive session                                                                                                                                                      |
 | `forge session model show [name]`       | Show route intent, latest supported route commitment, labelled live-proxy fallback, provider-declared marking, and launch-scoped outbound effort (`--json`)                                                             |
 | `forge session model history [name]`    | Show every strictly validated routing event in append order and its `supported\|unproven\|null` status (`--json`)                                                                                                       |
-| `forge session delete <name>...`        | Delete Forge content and preserve native conversations. `--all` summarizes the current project selection. Add `--verbose` for the per-session inventory.                                                                |
-| `forge session purge <name>...`         | Preview Forge and verified native removals. `--all` summarizes the current project and lists native paths. `--verbose` shows each inventory, `--json` emits the full preview, and `--yes` applies.                      |
-| `forge session clean --older-than N`    | Preview sessions older than N days; `--yes` to delete                                                                                                                                                                   |
+| `forge session delete <name>...`        | Delete Forge content and preserve native conversations. Named and bulk previews summarize Forge files. Add `--verbose` for the full inventory.                                                                          |
+| `forge session purge <name>...`         | Preview Forge and verified native removals. Named and bulk previews list native paths. `--verbose` shows each inventory, `--json` emits the full preview, and `--yes` applies.                                          |
+| `forge session clean --older-than N`    | Preview sessions older than N days. `--verbose` lists the full inventory and `--yes` applies.                                                                                                                           |
 | `forge session repair`                  | Report session manifests missing from the index (`--json`); `--yes` re-indexes repairable and valid missing-worktree manifests. Scoped to the current Forge root                                                        |
 | `forge session incognito [name]`        | Start an ephemeral session (automatic purge attempt after runtime exit); accepts catalog `--model`/`--model-tier`                                                                                                       |
 | `forge session shell [name]`            | Open shell in sidecar container                                                                                                                                                                                         |
@@ -199,7 +199,9 @@ wins, and a new Claude request without an explicit proxy stays direct. A non-Cla
 admissible packaged-catalog proxy and prints the resolved route on stderr before launch. `--no-launch` may still start
 that proxy and persist route intent. Bare resume and inherited-route fork reuse stored neutral route intent rather than
 selecting again; recovery preserves the complete intended lifecycle command when an explicit replacement is needed.
-`session adopt --model` remains Claude-only, and Codex rejects these Claude-runtime route flags.
+`session adopt --model` remains Claude-only. Codex start and resume accept `--model` for the selected provider.
+OpenRouter expands catalog aliases, LiteLLM takes deployment names, and direct Codex takes native model IDs. See the
+[managed Codex guide](end-user/codex_proxy.md#managed-sessions) for native overrides and resume defaults.
 
 Forge `--model` is not Claude Code's in-conversation `/model`: the former resolves durable session launch routing before
 the child starts; the latter changes runtime-native state inside an active Claude conversation.

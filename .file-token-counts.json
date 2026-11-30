@@ -75,10 +75,10 @@
       "tokens": 24350
     },
     "docs/design_runtime.md": {
-      "sha256": "820cf5d5b3590640219271a105be43aa59c38e8af75cda24a8cfba564223cab6",
+      "sha256": "3c7dc1208af1dd9255d85209cf5c602a0a2124f9db4975639d1b7bf0f6f2436a",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 23326
+      "tokens": 23521
     },
     "docs/design_telemetry.md": {
       "sha256": "9b7e69077cfd29cbe6cad8f2af11c3d9a25bcfa8c23b07c22f8d65d5ae30db5f",
@@ -99,10 +99,10 @@
       "tokens": 24761
     },
     "docs/end-user/session.md": {
-      "sha256": "1891689409a4c051d51faae726867872ca9be701a80fefa08e37c28325e1ed57",
+      "sha256": "9922a0437c0cbac71089908a1d663b33e3c7606a2093f7d575a73eeaf186e442",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 28342
+      "tokens": 28509
     },
     "src/skills/qa/SKILL.md": {
       "sha256": "b77bbc8b673c69065d42d459615eae15d869e80acc5eede5119f7f97e2b22d75",

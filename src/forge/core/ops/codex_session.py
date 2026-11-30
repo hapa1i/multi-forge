@@ -46,6 +46,7 @@ from forge.core.runtime.codex_preflight import (
 )
 from forge.core.runtime.codex_proxy_launch import (
     CodexProxyLaunch,
+    foreign_direct_codex_model,
     resolve_codex_proxy_launch,
 )
 from forge.core.runtime.codex_rollouts import find_rollout_path
@@ -230,9 +231,29 @@ def check_codex_proxy_start_name(
         raise ForgeOpError(str(exc)) from exc
 
 
+def require_direct_codex_model(launch_args: RuntimeLaunchArgs, *, resuming: str | None = None) -> None:
+    """Refuse another provider's catalog model before any session write or paid curation call."""
+    foreign = foreign_direct_codex_model(launch_args.runtime_argv("codex"))
+    if foreign is None:
+        return
+    route = f"--proxy {foreign.template}" if foreign.template else "--proxy <id-or-template> for a proxy serving it"
+    if resuming is None:
+        fix = f"Add {route}."
+    else:
+        fix = (
+            f"Session '{resuming}' has no proxy, and its route is fixed at creation. "
+            f"Start a new session with {route}."
+        )
+    raise ForgeOpError(
+        f"{foreign.model} resolves to {foreign.reference}, but a direct Codex session reaches OpenAI only. {fix}"
+    )
+
+
 def codex_start_preflight(
     proxy_name: str | None, launch_args: RuntimeLaunchArgs
 ) -> tuple[CodexPreflight, CodexProxyLaunch | None]:
+    if proxy_name is None:
+        require_direct_codex_model(launch_args)
     try:
         if proxy_name is None:
             return assert_codex_ready(), None
@@ -245,6 +266,7 @@ def codex_resume_preflight(
     state: SessionState, entry: SessionIndexEntry, instance_id: str, launch_args: RuntimeLaunchArgs
 ) -> tuple[CodexPreflight, CodexProxyLaunch | None]:
     if state.intent.proxy is None:
+        require_direct_codex_model(launch_args, resuming=state.name)
         return codex_start_preflight(None, launch_args)
     replay, baseline = replay_snapshot(state, entry.forge_root or entry.worktree_path, instance_id)
     try:

@@ -149,7 +149,6 @@ class TestStartFlagMatrix:
             (["--subprocess-proxy", "p"], "--subprocess-proxy"),
             (["--system-prompt", "x"], "--system-prompt"),
             (["--incognito"], "--incognito"),
-            (["--model", "claude-opus-4-8"], "--model"),
             (["--model-tier", "opus"], "--model-tier"),
             (["--no-launch"], "--no-launch"),
             (["--extensions"], "--extensions/--no-extensions"),
@@ -464,11 +463,13 @@ class TestCodexLaunchArgs:
             mgr_cls.return_value.get_session.return_value = create_session_state(
                 "impl", worktree_path=str(tmp_path), runtime="codex"
             )
-            result = runner.invoke(main, ["session", "resume", "impl", "--effort", "xhigh", "--", "--search"])
+            result = runner.invoke(
+                main, ["session", "resume", "impl", "--effort", "xhigh", "--model", "gpt-x", "--", "--search"]
+            )
 
         assert result.exit_code == 0, result.output
         reattach.assert_called_once_with(
-            name="impl", launch_args=RuntimeLaunchArgs(effort="xhigh", passthrough=("--search",))
+            name="impl", launch_args=RuntimeLaunchArgs(effort="xhigh", passthrough=("--search",), codex_model="gpt-x")
         )
 
 

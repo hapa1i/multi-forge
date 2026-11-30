@@ -222,6 +222,33 @@ def test_bulk_delete_summarizes_inventory_and_preserves_refusal(
     assert not artifact.exists() and not notes.exists() and not owned.exists()
 
 
+@pytest.mark.parametrize(
+    "selection",
+    [["delete", "first"], ["delete", "first", "second"], ["purge", "first"], ["clean", "--older-than", "1"]],
+)
+def test_named_and_age_cleanup_share_compact_and_verbose_previews(tmp_path, monkeypatch, selection):
+    monkeypatch.chdir(tmp_path)
+    index = IndexStore()
+    for name in ("first", "second"):
+        publish_session_from_fields(index, name, tmp_path, tmp_path)
+        index.update_session(name, "2020-01-01T00:00:00Z", forge_root=str(tmp_path))
+    artifact = tmp_path / ".forge/artifacts/first/compaction-copy.jsonl"
+    artifact.parent.mkdir(parents=True)
+    artifact.touch()
+    retained = get_forge_home() / "manual-testing/qa/runs/other/transcript.jsonl"
+    retained.parent.mkdir(parents=True)
+    retained.write_text('{"sessionId":"unrelated"}\n')
+    monkeypatch.setattr("forge.session.purge_native.check_native_inactivity", lambda runtime: ())
+    runner = CliRunner()
+    for options in ([], ["--verbose"]):
+        preview = runner.invoke(main, ["sess", *selection, *options], input="n\n")
+        assert preview.exit_code == 0, preview.output
+        assert "first" in preview.stdout and str(tmp_path) in preview.stdout
+        assert (str(artifact) in preview.stdout) == bool(options)
+        assert (str(retained) in preview.stdout) == bool(options)
+        assert artifact.exists() and retained.exists()
+
+
 def test_bulk_result_counts_only_completed_deletions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     for name in ("changed", "unchanged"):

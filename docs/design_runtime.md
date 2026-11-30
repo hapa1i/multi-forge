@@ -126,6 +126,8 @@ When reachable, live proxy `GET /` is authoritative for tier→model mappings an
       "required_zdr": true,
       "zdr_fallbacks": { "...": "..." },
       "requested_default_model": "google/gemini-4-neon",
+      "requested_tier_mappings": { "...": "..." },
+      "requested_model_alternatives": { "...": { "...": "..." } },
       "on_unreported_cost": "reject",
       "unreported_cost_observed": false,
       "cost_scope": "openrouter_credit"
@@ -142,6 +144,11 @@ When reachable, live proxy `GET /` is authoritative for tier→model mappings an
   routing facts. The exposed tier and alternative targets include the same active ZDR substitutions used for dispatch.
   Older responses that omit the additive fields remain readable, but callers label config or launch-commit recovery as
   fallback rather than live runtime evidence.
+
+- `responses_policy.requested_*` publish the configured tier defaults and alternatives before ZDR substitution. A Codex
+  launch resolves a model name without an OpenRouter catalog route, such as `claude-opus`, through these maps. Dispatch
+  then applies `zdr_fallbacks`, so a fallback remains visible as requested versus dispatched. Older listeners omit the
+  maps; malformed maps make the policy incomplete.
 
 - Known optional tier keys may be present with an empty string when that tier has no route. Runtime-truth readers omit
   those empty entries from the exposed mapping without rejecting the otherwise authoritative response; unknown keys,
