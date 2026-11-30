@@ -9,9 +9,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+import yaml
+
 from forge.core.models.catalog import model_exists
 from forge.core.models.model_reference import strip_transport_model_suffix
-from forge.core.models.model_routes import get_model_route_candidates, proxy_tier_models
+from forge.core.models.model_routes import (
+    ModelRouteCandidate,
+    ModelRouteCatalogError,
+    get_model_route_candidates,
+    load_model_route_catalog,
+    normalize_model_route_request,
+    proxy_tier_models,
+)
 from forge.core.reactive.env import RunIdentity
 from forge.core.run_id import (
     FORGE_ROOT_RUN_ID_HEADER,
@@ -278,15 +287,12 @@ def expand_openrouter_model_arg(args: tuple[str, ...], policy: Mapping[str, Any]
         slug = next((route.model_ref for route in routes if route.source_id == "openrouter"), None)
         if slug is not None:
             return option.replace_value(args, slug)
-    tiers = proxy_tier_models(
+    slug = _mapped_openrouter_slug(
         option.value,
         policy.get("requested_tier_mappings", {}),
         policy.get("requested_model_alternatives", {}),
     )
-    serving = sorted(set(tiers.values()))
-    if len(serving) > 1:
-        raise ValueError(f"This proxy maps {option.value} to {' and '.join(serving)}. Pass the full slug instead.")
-    return option.replace_value(args, serving[0]) if serving else args
+    return option.replace_value(args, slug) if slug is not None else args
 
 
 @dataclass(frozen=True)
@@ -296,6 +302,7 @@ class ForeignDirectModel:
     model: str
     reference: str
     template: str | None
+    proxy_slug: str | None
 
 
 def foreign_direct_codex_model(args: Sequence[str]) -> ForeignDirectModel | None:
@@ -305,37 +312,60 @@ def foreign_direct_codex_model(args: Sequence[str]) -> ForeignDirectModel | None
     models without such evidence pass through, so new native OpenAI IDs are never refused.
     """
     model = passthrough_model(args)
-    if model is None or not model_exists(model):
+    if model is None:
         return None
-    routes = get_model_route_candidates(model)
+    try:
+        request = normalize_model_route_request(model)
+    except ModelRouteCatalogError:
+        return None
+    routes = load_model_route_catalog().routes_for(request.route_key)
     claude = next((r for r in routes if r.kind == "direct" and r.runtime == "claude_code"), None)
     if claude is not None:
-        return ForeignDirectModel(model, claude.model_ref, _openrouter_template_serving(model))
-    openrouter = next((r for r in routes if r.source_id == "openrouter"), None)
-    if openrouter is not None and not openrouter.model_ref.startswith("openai/"):
-        return ForeignDirectModel(model, openrouter.model_ref, openrouter.template)
+        template, slug = _openrouter_template_route(model)
+        return ForeignDirectModel(model, claude.model_ref, template, slug)
+    openrouter = [route for route in routes if route.source_id == "openrouter"]
+    if openrouter and not openrouter[0].model_ref.startswith("openai/"):
+        template, slug = _openrouter_template_route(model, openrouter)
+        return ForeignDirectModel(model, openrouter[0].model_ref, template, slug)
     return None
 
 
-def _openrouter_template_serving(model: str) -> str | None:
-    """Name the first OpenRouter template whose maps resolve a model with no OpenRouter catalog route.
-
-    It applies the expansion rule an OpenRouter Codex launch uses, so the named template resolves the alias.
-    """
+def _openrouter_template_route(
+    model: str, catalog_routes: Sequence[ModelRouteCandidate] = ()
+) -> tuple[str | None, str | None]:
+    """Find an OpenRouter Responses template and the slug the launch would request."""
+    from forge.backend.responses import available_responses_source
     from forge.backend.sources import OPENROUTER_TEMPLATE_NAMES
-    from forge.config.loader import load_config, template_exists
+    from forge.config.loader import load_config
     from forge.proxy.model_routes import requested_proxy_model_maps
 
-    for template in OPENROUTER_TEMPLATE_NAMES:
+    preferred = [route.template for route in catalog_routes if route.template]
+    for template in dict.fromkeys((*preferred, *OPENROUTER_TEMPLATE_NAMES)):
         try:
-            if not template_exists(template):
+            proxy = load_config(template=template).proxy
+            source = available_responses_source(
+                proxy.backend, proxy.preferred_provider, proxy.wire_shape, proxy.get_provider().base_url
+            )
+            if source is None or source.id != "openrouter":
                 continue
-            tiers, alternatives = requested_proxy_model_maps(load_config(template=template).proxy)
-        except (FileNotFoundError, TypeError, ValueError):
+            if catalog_routes:
+                return template, catalog_routes[0].model_ref
+            tiers, alternatives = requested_proxy_model_maps(proxy)
+            slug = _mapped_openrouter_slug(model, tiers, alternatives)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
             continue
-        if proxy_tier_models(model, tiers, alternatives):
-            return template
-    return None
+        if slug is not None:
+            return template, slug
+    return None, None
+
+
+def _mapped_openrouter_slug(
+    model: str, tiers: Mapping[str, str], alternatives: Mapping[str, Mapping[str, str]]
+) -> str | None:
+    serving = sorted(set(proxy_tier_models(model, tiers, alternatives).values()))
+    if len(serving) > 1:
+        raise ValueError(f"This proxy maps {model} to {' and '.join(serving)}. Pass the full slug instead.")
+    return serving[0] if serving else None
 
 
 @dataclass(frozen=True)

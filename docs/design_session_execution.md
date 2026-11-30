@@ -311,8 +311,9 @@ without that route, such as a Claude alias, resolves through the listener's pre-
 the planner's per-tier rule. Forge refuses a name that those maps resolve to different slugs in different tiers. LiteLLM
 deployment names and direct Codex model IDs pass through literally. A direct route refuses, before session writes or
 curation, a catalog model whose routes prove another provider: a direct Claude route or a non-`openai/` OpenRouter slug.
-Unknown names pass. The refusal names the OpenRouter route's template or, for a Claude model, the first OpenRouter
-template whose pre-ZDR maps resolve it under the same expansion rule.
+The check recognizes Claude's `[1m]` spelling and lets unknown native names pass. Recovery names a template whose
+configured source serves OpenRouter Responses and gives the replacement slug when the supplied provider prefix would be
+forwarded literally. For Claude, the template's pre-ZDR maps must resolve the model to one distinct slug.
 
 The routing journal freezes the session instance and the requested and dispatched slugs for each launch.
 `confirmed.codex.completed_turn` identifies the last proven foreground selection on the bound thread.
