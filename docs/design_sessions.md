@@ -294,10 +294,10 @@ membership; ambiguous parent candidates remain protected. Unreadable state refus
 cascade: all targets are admitted before any mutation and initially refused targets stay refused, independent of
 processing order.
 
-The default `delete --all` and `purge --all` previews summarize the admitted Forge inventories and report each refusal.
-They list worktree and branch removals, user-authored transfer notes and files outside each plan's project `.forge/`.
-Purge also lists every selected native path with its provenance and prints shared native exclusions once. `--verbose`
-renders the full per-session plans. Both views use the same admission and apply logic.
+Delete, purge and age-based clean previews group admitted Forge inventories by owning project and report refusals. They
+list worktree and branch removals, user-authored transfer notes and files outside each plan's project `.forge/`. Purge
+also lists every selected native path with its provenance and prints shared native exclusions once. `--verbose` renders
+the full per-session plans. Both views use the same admission and apply logic.
 
 Ordinary delete removes the session manifest and its unreferenced Forge content: artifacts, authority/routing/review
 journals, plans, reports, compaction copies, transfer snapshots and author notes, attributable pending QA/reviewer

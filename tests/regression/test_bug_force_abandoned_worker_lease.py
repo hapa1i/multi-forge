@@ -57,6 +57,21 @@ def _force_plan(index: IndexStore, root: Path) -> deletion.SessionDeletionPlan:
     )
 
 
+def test_named_delete_groups_abandoned_leases_and_gives_recovery_once(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    publish_session_from_fields(IndexStore(), "subject", tmp_path, tmp_path)
+    first, second = _lease(tmp_path, "subject"), _lease(tmp_path, "subject")
+    result = CliRunner().invoke(main, ["sess", "delete", "subject"])
+    assert result.exit_code == 1
+    assert "2 abandoned leases" in result.stdout and str(first.parent) in result.stdout
+    assert result.stdout.count("--force") == 1 and "Sessions to delete" not in result.stdout
+    assert first.name not in result.stdout and second.name not in result.stdout
+    for command in (["delete", "subject", "--verbose"], ["purge", "subject", "--json"]):
+        details = CliRunner().invoke(main, ["sess", *command])
+        assert details.exit_code == 1 and str(first) in details.stdout and str(second) in details.stdout
+    assert first.exists() and second.exists()
+
+
 @pytest.mark.parametrize("verb", ["delete", "purge", "clean"])
 def test_manual_force_clears_only_abandoned_leases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
     monkeypatch.chdir(tmp_path)

@@ -247,7 +247,8 @@ def _print_session_list_tips(items: list) -> None:
     is_flag=True,
     help="Also delete git branches (requires --delete-worktree)",
 )
-def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete_branch: bool) -> None:
+@click.option("--verbose", "-v", is_flag=True, help="Show the full per-session inventory")
+def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete_branch: bool, verbose: bool) -> None:
     """Preview old Forge sessions for deletion while retaining native conversations.
 
     Pass --yes to apply. Active sessions and dependent sessions are retained.
@@ -257,7 +258,7 @@ def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete
         raise click.UsageError("--older-than must be >= 1")
     if delete_branch and not delete_worktree:
         raise click.UsageError("--delete-branch requires --delete-worktree")
-    from forge.cli.session_delete import print_cleanup_refusal, print_deletion_plan
+    from forge.cli.session_delete import print_cleanup_plans, print_cleanup_refusal
     from forge.session.cleanup import clean_old_sessions
 
     result = clean_old_sessions(
@@ -267,16 +268,20 @@ def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete
         delete_branch=delete_branch,
         force=force,
         discard_abandoned_leases=force,
+        detailed_worker_refusals=verbose,
     )
     if result.is_empty:
         console.print(f"[dim]No sessions older than {older_than} days found.[/dim]")
         return
+    if not yes or verbose:
+        print_cleanup_plans(result.plans, compact=not verbose)
     if not yes:
-        for plan in result.plans:
-            print_deletion_plan(plan)
         console.print(f"Would delete {len(result.plans)} session(s).")
         if result.plans:
-            print_tip("Use --yes to delete.", console=console)
+            hint = "Use --yes to delete."
+            if not verbose:
+                hint += " Use --verbose for individual paths."
+            print_tip(hint, console=console)
     elif result.deleted:
         console.print(f"Cleaned {len(result.deleted)} session(s) older than {older_than} days.")
     else:

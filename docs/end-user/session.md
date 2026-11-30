@@ -262,10 +262,10 @@ without the previous session's journals.
 plans, journals, reports, transfer snapshots and author-edited transfer notes. Native Claude transcripts/subagent logs
 and Codex rollouts remain unchanged. The removed `--keep-transcripts` option is no longer needed.
 
-`forge session purge <name>` previews the additional native files it can verify. Review the grouped absolute paths and
-exclusions, then use `--yes` to apply. `--json` emits a read-only preview. Adopted conversations are included and
-labelled as created outside Forge. Purge supports the verified Claude 2.1.245 and Codex 0.162.1 layouts; unsupported or
-ambiguous files refuse removal.
+`forge session purge <name>` previews the additional native files it can verify. Review the grouped absolute native
+paths, then use `--yes` to apply. `--json` emits a read-only preview. Adopted conversations are included and labelled as
+created outside Forge. Purge supports the verified Claude 2.1.245 and Codex 0.162.1 layouts; unsupported or ambiguous
+files refuse removal.
 
 Both verbs refuse existing dependent sessions, including inactive children, borrowed plans and supervisor bindings.
 Active sessions and live workers also block cleanup. Purge additionally requires a successful native process census and
@@ -280,10 +280,10 @@ Forge project to see its sessions. Both bulk cleanup commands require a local `.
 `--forge-root`. Every target is admitted before cleanup starts. Dependent targets stay refused for that batch even if
 another selected session is removed. Any refusal or failure produces a nonzero exit. An empty project succeeds.
 
-Both bulk previews name the sessions selected for removal and explain each refusal. They summarize routine Forge files
-and list worktrees, branches, user-authored transfer notes and external files. `purge --all` also shows each native
-path, including which conversations were created outside Forge. Add `--verbose` to either command for each session's
-full inventory and exclusions.
+Named and bulk delete, purge and age-based clean previews group sessions by their owning project and explain refusals.
+They summarize routine Forge files and list affected worktrees, branches, user-authored transfer notes and external
+files. Purge also shows each selected native path, including conversations created outside Forge. Use `--verbose` for
+individual Forge paths and exclusions.
 
 You can run `session list` while another project is cleaning up. When the shared index is busy, Forge shows a snapshot
 of confirmed sessions and prints a hint on stderr, including with `--json`. Sessions being created and older records

@@ -128,6 +128,7 @@ def clean_old_sessions(
     delete_branch: bool = False,
     force: bool = False,
     discard_abandoned_leases: bool = False,
+    detailed_worker_refusals: bool = False,
 ) -> SessionCleanupResult:
     """Delete sessions whose last_accessed_at is older than the threshold.
 
@@ -202,6 +203,7 @@ def clean_old_sessions(
                 delete_branch=delete_branch,
                 force=force,
                 discard_abandoned_leases=discard_abandoned_leases,
+                detailed_worker_refusals=detailed_worker_refusals,
             )
             if plan.refusals:
                 result.failed.append((name, "; ".join(plan.refusals)))
