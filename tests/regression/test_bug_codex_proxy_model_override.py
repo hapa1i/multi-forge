@@ -4,9 +4,14 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from forge.cli.main import main
+from forge.config.loader import get_user_template_path, read_shipped_template
+from forge.core.ops.codex_session import require_direct_codex_model
+from forge.core.ops.session import ForgeOpError
+from forge.core.runtime.launch_args import RuntimeLaunchArgs
 from forge.session.codex_invoke import _build_codex_proxy_argv, passthrough_model
 
 pytestmark = pytest.mark.regression
@@ -61,8 +66,12 @@ def test_direct_codex_start_refuses_another_providers_model_before_any_session_w
         (["--model", "gemini-carbon"], "google/gemini-4-carbon", "openrouter-gemini"),
         (["--", "-m", "gemini-carbon"], "google/gemini-4-carbon", "openrouter-gemini"),
         (["--model", "claude-opus"], "claude-opus-5-5", "openrouter-anthropic"),  # served by template maps
+        (["--model", "claude-sonnet-5[1m]"], "claude-sonnet-5", "openrouter-anthropic"),
     ]
-    with patch("forge.core.ops.codex_session.assert_codex_ready") as ready:
+    with patch(
+        "forge.core.ops.codex_session.assert_codex_ready",
+        side_effect=AssertionError("unexpected preflight"),
+    ) as ready:
         for model_args, reference, template in cases:
             refused = CliRunner().invoke(main, ["sess", "start", "impl", "--runtime", "codex", *model_args])
             assert refused.exit_code == 1, refused.output
@@ -73,8 +82,6 @@ def test_direct_codex_start_refuses_another_providers_model_before_any_session_w
 
 def test_direct_codex_resume_points_to_a_new_proxied_session():
     from forge.core.ops.codex_session import codex_resume_preflight
-    from forge.core.ops.session import ForgeOpError
-    from forge.core.runtime.launch_args import RuntimeLaunchArgs
 
     state = SimpleNamespace(name="impl", intent=SimpleNamespace(proxy=None))
     with patch("forge.core.ops.codex_session.assert_codex_ready") as ready:
@@ -83,6 +90,88 @@ def test_direct_codex_resume_points_to_a_new_proxied_session():
         ready.assert_not_called()
         codex_resume_preflight(state, None, "instance", RuntimeLaunchArgs(codex_model="astra"))
         ready.assert_called_once()
+
+
+@pytest.mark.parametrize("resuming", [None, "impl"])
+@pytest.mark.parametrize(
+    "launch_args,original,slug,template",
+    [
+        (
+            RuntimeLaunchArgs(codex_model="vertex_ai/gemini-4-carbon"),
+            "vertex_ai/gemini-4-carbon",
+            "google/gemini-4-carbon",
+            "openrouter-gemini",
+        ),
+        (
+            RuntimeLaunchArgs(passthrough=("-c", 'model="anthropic/claude-opus-5-5"')),
+            "anthropic/claude-opus-5-5",
+            "anthropic/claude-opus-5.5",
+            "openrouter-anthropic",
+        ),
+    ],
+)
+def test_recovery_replaces_a_provider_specific_slug_in_the_existing_model_option(
+    launch_args, original, slug, template, resuming
+):
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(launch_args, resuming=resuming)
+    message = str(error.value)
+    assert f"--proxy {template}" in message
+    assert f"Replace {original!r} with {slug!r} in your model option." in message
+    if resuming:
+        assert "Start a new session" in message
+    elif launch_args.passthrough:
+        assert "before '--'" in message
+
+
+@pytest.mark.parametrize("later_template_serves", [True, False])
+def test_direct_recovery_skips_ambiguous_template(later_template_serves):
+    first = get_user_template_path("codex-responses-openrouter")
+    first.parent.mkdir()
+    config = yaml.safe_load(read_shipped_template("openrouter-anthropic"))
+    config["proxy"]["openrouter"]["model_alternatives"]["sonnet"]["claude-fable-5-2"] = "anthropic/claude-sonnet-5"
+    ambiguous = yaml.safe_dump(config)
+    first.write_text(ambiguous)
+    if not later_template_serves:
+        get_user_template_path("openrouter-anthropic").write_text(ambiguous)
+    route = "openrouter-anthropic" if later_template_serves else "<id-or-template>"
+    with pytest.raises(ForgeOpError, match=f"Add --proxy {route}"):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="fable"))
+
+
+def test_direct_recovery_skips_unrelated_template_with_invalid_yaml():
+    first = get_user_template_path("codex-responses-openrouter")
+    first.parent.mkdir()
+    first.write_text("proxy: [\n")
+    with pytest.raises(ForgeOpError, match="Add --proxy openrouter-anthropic"):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="claude-opus"))
+
+
+@pytest.mark.parametrize(
+    "model,shadowed,replacement,expected",
+    [
+        ("fable", "codex-responses-openrouter", "litellm-anthropic", "openrouter-anthropic"),
+        ("gemini-carbon", "openrouter-gemini", "codex-responses-local", "openrouter-gemini-flash"),
+    ],
+)
+def test_direct_recovery_skips_templates_retargeted_to_another_backend(model, shadowed, replacement, expected):
+    template = get_user_template_path(shadowed)
+    template.parent.mkdir()
+    template.write_text(read_shipped_template(replacement))
+    with pytest.raises(ForgeOpError, match=f"Add --proxy {expected}\\."):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model=model))
+
+
+def test_direct_recovery_has_no_named_template_when_all_have_changed_backend():
+    from forge.backend.sources import OPENROUTER_TEMPLATE_NAMES
+
+    replacement = read_shipped_template("codex-responses-local")
+    for name in OPENROUTER_TEMPLATE_NAMES:
+        template = get_user_template_path(name)
+        template.parent.mkdir(exist_ok=True)
+        template.write_text(replacement)
+    with pytest.raises(ForgeOpError, match="Add --proxy <id-or-template>"):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
 
 
 def test_claude_alias_on_an_openrouter_proxy_requests_the_proxy_slug():

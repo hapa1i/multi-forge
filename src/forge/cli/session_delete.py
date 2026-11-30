@@ -389,12 +389,14 @@ def _run_cleanup(
         )
         for plan in to_apply:
             try:
-                apply_session_deletion(index, plan)
+                apply_session_deletion(index, plan, detailed_worker_refusals=not compact)
             except (ForgeSessionError, OSError, ValueError) as exc:
                 if isinstance(exc, SessionCleanupRetryError):
-                    print_error_with_tip(escape(f"{plan.name}: {exc.reason}"), exc.hint, commands=[exc.command])
+                    print_error_with_tip(
+                        escape(f"{plan.name}: {exc.reason}"), exc.hint, commands=[exc.command], soft_wrap=True
+                    )
                 else:
-                    print_error(escape(f"{plan.name}: {exc}"))
+                    print_error(escape(f"{plan.name}: {exc}"), soft_wrap=True)
                 failed += 1
             else:
                 if not compact or (not all_sessions and len(targets) == 1):

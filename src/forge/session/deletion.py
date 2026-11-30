@@ -223,7 +223,10 @@ def plan_session_deletion(
             raise ForgeSessionError(
                 f"An interrupted {plan.mode} selected abandoned worker leases; retry that cleanup command with --force"
             )
-        retry_refusals = (*_admission_refusals(index, plan), *_retry_refusals(plan))
+        retry_refusals = (
+            *_admission_refusals(index, plan, detailed_worker_refusals=detailed_worker_refusals),
+            *_retry_refusals(plan),
+        )
         return replace(plan, refusals=tuple(dict.fromkeys(retry_refusals)))
     if key is None:
         raise ForgeSessionError(f"Session '{name}' has no published record; inspect 'forge session repair' first")
@@ -318,7 +321,9 @@ def plan_session_deletion(
     return replace(plan, refusals=tuple(dict.fromkeys(refusals)))
 
 
-def apply_session_deletion(index: IndexStore, plan: SessionDeletionPlan) -> tuple[str, ...]:
+def apply_session_deletion(
+    index: IndexStore, plan: SessionDeletionPlan, *, detailed_worker_refusals: bool = False
+) -> tuple[str, ...]:
     """Revalidate and remove only the selected instance; keep retry state on failure."""
     if plan.refusals:
         raise ForgeSessionError("; ".join(plan.refusals))
@@ -339,7 +344,9 @@ def apply_session_deletion(index: IndexStore, plan: SessionDeletionPlan) -> tupl
         removed: list[str] = []
 
         def cleanup_while_leased() -> None:
-            refusals = _admission_refusals(index, plan, reviewer_leases_held=True)
+            refusals = _admission_refusals(
+                index, plan, reviewer_leases_held=True, detailed_worker_refusals=detailed_worker_refusals
+            )
             if refusals:
                 raise ValueError("; ".join(refusals))
             if store.exists() and _manifest_digest(store) != plan.manifest_sha256:
@@ -401,7 +408,7 @@ def apply_session_deletion(index: IndexStore, plan: SessionDeletionPlan) -> tupl
             rows = index.read().sessions
             if not plan.retry or resolve_key_strict(rows, plan.name, plan.forge_root) is not None or store.exists():
                 raise ValueError("Session instance changed or disappeared since preview; no replacement was removed")
-            refusals = _admission_refusals(index, plan)
+            refusals = _admission_refusals(index, plan, detailed_worker_refusals=detailed_worker_refusals)
             if refusals:
                 raise ValueError("; ".join(refusals))
             _verify_completed(plan)

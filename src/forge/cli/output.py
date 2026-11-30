@@ -70,9 +70,9 @@ def print_tip(
         out.print(f"  {cmd}", markup=False, soft_wrap=True)
 
 
-def print_error(msg: str, *, console: Console | None = None) -> None:
+def print_error(msg: str, *, console: Console | None = None, soft_wrap: bool | None = None) -> None:
     """Print a red ``Error:`` label followed by the message."""
-    _resolve_error_console(console).print(f"[red]Error:[/red] {msg}")
+    _resolve_error_console(console).print(f"[red]Error:[/red] {msg}", soft_wrap=soft_wrap)
 
 
 def print_error_with_tip(
@@ -80,10 +80,11 @@ def print_error_with_tip(
     *tip_lines: str,
     commands: Sequence[str] | None = None,
     console: Console | None = None,
+    soft_wrap: bool | None = None,
 ) -> None:
     """Print an ``Error:`` line then a ``Tip:`` block. Does not exit — the caller controls the exit code."""
     out = _resolve_error_console(console)
-    print_error(error_msg, console=out)
+    print_error(error_msg, console=out, soft_wrap=soft_wrap)
     print_tip(*tip_lines, commands=commands, console=out)
 
 
