@@ -1130,11 +1130,18 @@ def _live_responses_policy(data: dict[str, Any]) -> dict[str, Any]:
         and policy.get("cost_scope") == "openrouter_credit"
         and "requested_default_model" in policy
         and (policy["requested_default_model"] is None or isinstance(policy["requested_default_model"], str))
-        and isinstance(policy.get("zdr_fallbacks"), dict)
-        and all(isinstance(k, str) and isinstance(v, str) for k, v in policy["zdr_fallbacks"].items())
+        and _is_string_map(policy.get("zdr_fallbacks"))
+        # Older listeners omit the requested maps; short-name expansion then uses only the route catalog.
+        and _is_string_map(policy.get("requested_tier_mappings", {}))
+        and isinstance(alternatives := policy.get("requested_model_alternatives", {}), dict)
+        and all(isinstance(tier, str) and _is_string_map(models) for tier, models in alternatives.items())
     ):
         raise ProxyNotResponsesCapableError(shape, "the listener returned an incomplete OpenRouter Responses policy")
     return policy
+
+
+def _is_string_map(value: object) -> bool:
+    return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
 
 
 SmokeEndpoint = Literal["messages", "responses"]

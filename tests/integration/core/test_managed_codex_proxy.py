@@ -302,3 +302,29 @@ def test_resume_recovers_after_foreground_accounting_becomes_visible(start_respo
     assert facts.reconciled_run_id == state.confirmed.route_commit.run_id
     assert len(read_routing_events(project, state)) == len(journal) + 1
     assert upstream.records[-1]["sent"] == "followup"
+
+
+def test_claude_aliases_resolve_through_the_bound_listeners_model_maps(start_responses_proxy):
+    """Claude models have no OpenRouter catalog route, so the listener's pre-ZDR maps supply the slug."""
+    serve, upstream = start_responses_proxy
+    runner = CliRunner()
+    store = SessionStore(str(Path.cwd()), "claude")
+    fable, opus = "anthropic/claude-fable-5.2", "anthropic/claude-opus-5.5"
+
+    def turn():
+        facts = store.read().confirmed.codex
+        assert facts and facts.completed_turn
+        return facts.completed_turn.requested_model, facts.completed_turn.dispatched_model
+
+    with serve("claude", template="openrouter-anthropic"):
+        start = ["session", "start", "claude", "--runtime", "codex", "--proxy", "claude"]
+        task = ["--resume-from", "planner", "--strategy", "structured", "--task", "Read fixture.txt and reply."]
+        result = runner.invoke(main, [*start, *task, "--model", "fable"])
+        assert result.exit_code == 0, (result.output, result.exception)
+        assert turn() == (fable, opus)  # The template's ZDR fallback stays visible.
+
+        followup = ["session", "resume", "claude", "--task", "FORGE_FOLLOWUP: read the last answer"]
+        result = runner.invoke(main, [*followup, "--model", "claude-opus"])
+        assert result.exit_code == 0, (result.output, result.exception)
+        assert turn() == (opus, opus)
+    assert {record["shape"]["model"] for record in upstream.records if "shape" in record} == {opus}

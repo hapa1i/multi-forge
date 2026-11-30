@@ -419,7 +419,12 @@ def start_cmd(proxy: str, sandbox: str, codex_args: tuple[str, ...]) -> None:
 
     direct_openrouter = "required_zdr" in policy
     if direct_openrouter:
-        codex_args = expand_openrouter_model_arg(codex_args)
+        try:
+            codex_args = expand_openrouter_model_arg(codex_args, policy)
+        except ValueError as e:
+            tip = f"Run 'forge proxy show {entry.proxy_id}' to see its tiers and alternatives."
+            print_error_with_tip(str(e), tip, console=err_console)
+            sys.exit(1)
     selection = responses_model_selection(default_model, policy, codex_args)
     if direct_openrouter and not selection.requested:
         print_error_with_tip(

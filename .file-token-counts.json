@@ -75,10 +75,10 @@
       "tokens": 24350
     },
     "docs/design_runtime.md": {
-      "sha256": "820cf5d5b3590640219271a105be43aa59c38e8af75cda24a8cfba564223cab6",
+      "sha256": "3c7dc1208af1dd9255d85209cf5c602a0a2124f9db4975639d1b7bf0f6f2436a",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 23326
+      "tokens": 23521
     },
     "docs/design_telemetry.md": {
       "sha256": "9b7e69077cfd29cbe6cad8f2af11c3d9a25bcfa8c23b07c22f8d65d5ae30db5f",

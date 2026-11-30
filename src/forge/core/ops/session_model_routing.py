@@ -15,7 +15,7 @@ from forge.core.models.model_routes import (
     ModelRouteRequest,
     get_model_route_candidates,
     normalize_model_route_request,
-    resolve_model_alternative,
+    proxy_tier_models,
 )
 from forge.session.models import (
     REQUIRED_MODEL_ROUTE_TIERS,
@@ -578,16 +578,8 @@ def _serving_proxy_tiers(
     if proxy.wire_shape == ANTHROPIC_PASSTHROUGH and request.claude_tier is not None:
         return {request.claude_tier: request.direct_execution_ref(request.route_key)}
 
-    serving: dict[str, str] = {}
-    for tier in sorted(REQUIRED_MODEL_ROUTE_TIERS):
-        alternative = resolve_model_alternative(request.requested_model, proxy.model_alternatives.get(tier, {}))
-        selected_model = alternative if alternative is not None else proxy.tier_mappings.get(tier)
-        if selected_model is None:
-            continue
-        if alternative is None and _route_key(selected_model) != request.route_key:
-            continue
-        serving[tier] = selected_model
-    return serving
+    serving = proxy_tier_models(request.requested_model, proxy.tier_mappings, proxy.model_alternatives)
+    return {tier: model for tier, model in serving.items() if tier in REQUIRED_MODEL_ROUTE_TIERS}
 
 
 def _select_proxy_tier(

@@ -11,7 +11,7 @@ from typing import Any
 
 from forge.core.models.catalog import model_exists
 from forge.core.models.model_reference import strip_transport_model_suffix
-from forge.core.models.model_routes import get_model_route_candidates
+from forge.core.models.model_routes import get_model_route_candidates, proxy_tier_models
 from forge.core.reactive.env import RunIdentity
 from forge.core.run_id import (
     FORGE_ROOT_RUN_ID_HEADER,
@@ -145,7 +145,7 @@ def resolve_codex_proxy_launch(
     ):
         raise ValueError(f"Proxy {proxy_id!r} did not identify its Responses provider and backend.")
     if listener.provider == "openrouter":
-        extra_args = expand_openrouter_model_arg(tuple(extra_args))
+        extra_args = expand_openrouter_model_arg(tuple(extra_args), listener.policy)
     selection = responses_model_selection(
         listener.default_model,
         listener.policy,
@@ -264,16 +264,29 @@ def passthrough_model(passthrough: Sequence[str]) -> str | None:
     return option.value if option is not None else None
 
 
-def expand_openrouter_model_arg(args: tuple[str, ...]) -> tuple[str, ...]:
-    """Give the Codex client the catalog's OpenRouter slug for a short model name."""
+def expand_openrouter_model_arg(args: tuple[str, ...], policy: Mapping[str, Any]) -> tuple[str, ...]:
+    """Give the Codex client the OpenRouter slug for a short model name.
+
+    The catalog's OpenRouter route wins. A model without one, such as a Claude alias, resolves
+    through the listener's pre-ZDR tier mappings and alternatives, the rule Claude sessions use.
+    """
     option = _model_option(args)
-    if option is None or "/" in option.value or not model_exists(option.value):
+    if option is None or "/" in option.value:
         return args
-    routes = get_model_route_candidates(option.value)
-    slug = next((route.model_ref for route in routes if route.source_id == "openrouter"), None)
-    if slug is None:
-        return args
-    return option.replace_value(args, slug)
+    if model_exists(option.value):
+        routes = get_model_route_candidates(option.value)
+        slug = next((route.model_ref for route in routes if route.source_id == "openrouter"), None)
+        if slug is not None:
+            return option.replace_value(args, slug)
+    tiers = proxy_tier_models(
+        option.value,
+        policy.get("requested_tier_mappings", {}),
+        policy.get("requested_model_alternatives", {}),
+    )
+    serving = sorted(set(tiers.values()))
+    if len(serving) > 1:
+        raise ValueError(f"This proxy maps {option.value} to {' and '.join(serving)}. Pass the full slug instead.")
+    return option.replace_value(args, serving[0]) if serving else args
 
 
 @dataclass(frozen=True)
@@ -297,10 +310,31 @@ def foreign_direct_codex_model(args: Sequence[str]) -> ForeignDirectModel | None
     routes = get_model_route_candidates(model)
     claude = next((r for r in routes if r.kind == "direct" and r.runtime == "claude_code"), None)
     if claude is not None:
-        return ForeignDirectModel(model, claude.model_ref, None)
+        return ForeignDirectModel(model, claude.model_ref, _openrouter_template_serving(model))
     openrouter = next((r for r in routes if r.source_id == "openrouter"), None)
     if openrouter is not None and not openrouter.model_ref.startswith("openai/"):
         return ForeignDirectModel(model, openrouter.model_ref, openrouter.template)
+    return None
+
+
+def _openrouter_template_serving(model: str) -> str | None:
+    """Name the first OpenRouter template whose maps resolve a model with no OpenRouter catalog route.
+
+    It applies the expansion rule an OpenRouter Codex launch uses, so the named template resolves the alias.
+    """
+    from forge.backend.sources import OPENROUTER_TEMPLATE_NAMES
+    from forge.config.loader import load_config, template_exists
+    from forge.proxy.model_routes import requested_proxy_model_maps
+
+    for template in OPENROUTER_TEMPLATE_NAMES:
+        try:
+            if not template_exists(template):
+                continue
+            tiers, alternatives = requested_proxy_model_maps(load_config(template=template).proxy)
+        except (FileNotFoundError, TypeError, ValueError):
+            continue
+        if proxy_tier_models(model, tiers, alternatives):
+            return template
     return None
 
 

@@ -157,6 +157,28 @@ def resolve_model_alternative(requested_model: str, alternatives: Mapping[str, s
     return None
 
 
+def proxy_tier_models(
+    requested_model: str,
+    tier_mappings: Mapping[str, str],
+    alternatives: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Return, per tier, the model a proxy serves for one model request.
+
+    A matching alternative wins. Otherwise a tier default serves the request only when
+    both share a catalog route key, so a proxy never substitutes a different model.
+    """
+    route_key = _known_route_key(requested_model)
+    serving: dict[str, str] = {}
+    for tier in sorted({*tier_mappings, *alternatives}):
+        alternative = resolve_model_alternative(requested_model, alternatives.get(tier, {}))
+        default = tier_mappings.get(tier)
+        if alternative is not None:
+            serving[tier] = alternative
+        elif route_key is not None and default and _known_route_key(default) == route_key:
+            serving[tier] = default
+    return serving
+
+
 def _known_route_key(model_ref: str) -> str | None:
     """Return a catalog route key without inventing identity for unknown slugs."""
     try:

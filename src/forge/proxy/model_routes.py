@@ -43,32 +43,38 @@ def model_for_zdr_policy(model: str, *, provider: str, provider_config: object) 
     return openrouter_zdr_fallbacks(provider_config).get(lookup, model)
 
 
+def requested_proxy_model_maps(
+    proxy_config: Any,
+) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+    """Return configured nonempty tier defaults and alternatives before ZDR policy.
+
+    These are the slugs a client requests; dispatch applies ZDR fallbacks afterwards.
+    """
+    provider_config = proxy_config.get_provider(proxy_config.preferred_provider)
+    configured_tiers = _field(provider_config, "tiers", {})
+    configured_alternatives = _field(provider_config, "model_alternatives", {})
+    tiers = {tier: model for tier in ("haiku", "sonnet", "opus") if (model := _field(configured_tiers, tier))}
+    alternatives = {
+        tier: dict(models) for tier in ("haiku", "sonnet", "opus") if (models := _field(configured_alternatives, tier))
+    }
+    return tiers, alternatives
+
+
 def effective_proxy_model_maps(
     proxy_config: Any,
 ) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     """Return effective nonempty tier defaults and alternatives after ZDR policy."""
     provider = proxy_config.preferred_provider
     provider_config = proxy_config.get_provider(provider)
-    configured_tiers = _field(provider_config, "tiers", {})
-    configured_alternatives = _field(provider_config, "model_alternatives", {})
-    tiers = {
-        tier: model_for_zdr_policy(model, provider=provider, provider_config=provider_config)
-        for tier in ("haiku", "sonnet", "opus")
-        if (model := _field(configured_tiers, tier))
-    }
-    alternatives = {
-        tier: {
-            request_model: model_for_zdr_policy(
-                route_model,
-                provider=provider,
-                provider_config=provider_config,
-            )
-            for request_model, route_model in _field(configured_alternatives, tier, {}).items()
-        }
-        for tier in ("haiku", "sonnet", "opus")
-        if _field(configured_alternatives, tier)
-    }
-    return tiers, alternatives
+
+    def dispatched(model: str) -> str:
+        return model_for_zdr_policy(model, provider=provider, provider_config=provider_config)
+
+    tiers, alternatives = requested_proxy_model_maps(proxy_config)
+    return (
+        {tier: dispatched(model) for tier, model in tiers.items()},
+        {tier: {key: dispatched(model) for key, model in models.items()} for tier, models in alternatives.items()},
+    )
 
 
 def _field(source: object, name: str, default: Any = None) -> Any:
