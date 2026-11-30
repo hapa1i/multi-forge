@@ -173,7 +173,6 @@ def run_codex_start(ctx: click.Context) -> int:
         (p["system_prompt"], "--system-prompt"),
         (p["system_prompt_file"], "--system-prompt-file"),
         (p["incognito"], "--incognito"),
-        (p["direct_model"], "--model"),
         (p["model_tier"], "--model-tier"),
         (p["no_launch"], "--no-launch"),
         (p["extensions"] is not None, "--extensions/--no-extensions"),
@@ -275,7 +274,6 @@ def run_codex_resume(ctx: click.Context, name: str, task: str | None, manifest: 
             print_error(f"{flag} is only available at creation for Codex sessions. Resume uses the recorded route.")
             return 1
     claude_only_flags = [
-        ("direct_model", "--model"),
         ("model_tier", "--model-tier"),
         ("fresh", "--fresh"),
         ("child_name", "--child-name"),

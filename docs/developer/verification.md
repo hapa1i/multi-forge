@@ -228,8 +228,9 @@ applicable restart or reroute commands, preserve the exact resume target and com
 (including explicit lifecycle options), and add `--model-tier` only when disambiguation is needed. If a fresh child
 already exists, recovery must target that child rather than create another from the parent. Verify that historical and
 non-Claude alternatives preserve the requested model and selected tier's hyperparameters through launch. A non-Claude
-`--model` may start a paid proxy even with `--no-launch`. Codex rejects catalog `--model` and accepts `--proxy` or
-`--no-proxy` only at creation.
+`--model` may start a paid proxy even with `--no-launch`. For Codex, check `--model gemini-carbon` on an OpenRouter
+start and a model override on resume. Confirm the client and routing journal agree on the expanded slug. Route flags
+apply only at creation.
 
 For managed Codex proxy verification, use a disposable Codex home, an isolated Forge project, a loopback Responses stub
 and a synthetic backend credential. Run the headless start and resume and the TUI start and reattach commands in the

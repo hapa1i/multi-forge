@@ -1,10 +1,12 @@
 """Launch-only runtime arguments for managed session launches.
 
 ``forge session start|resume|fork|incognito`` accept ``--effort`` and a ``--`` tail
-of runtime flags. Both apply to one launch and are never persisted in session
-intent. This module owns the per-runtime effort vocabulary check, the denylist of
-runtime flags Forge already manages, the advisory-authority refusal, and the argv
-each runtime receives.
+of runtime flags; Codex sessions also accept ``--model``. All apply to one launch and
+are never persisted in session intent. A proxy-backed Codex session's completed turn
+records its requested model in ``confirmed.codex``, which later bare resumes replay.
+This module owns the per-runtime effort vocabulary check, the denylist of runtime
+flags Forge already manages, the advisory-authority refusal of the passthrough tail,
+and the argv each runtime receives.
 """
 
 from __future__ import annotations
@@ -113,10 +115,11 @@ class RuntimeLaunchArgs:
 
     effort: str | None = None
     passthrough: tuple[str, ...] = ()
+    codex_model: str | None = None
 
     @property
     def is_empty(self) -> bool:
-        return self.effort is None and not self.passthrough
+        return self.effort is None and not self.passthrough and self.codex_model is None
 
     def runtime_argv(self, runtime: LaunchRuntime) -> list[str]:
         """Return the arguments appended to the runtime command for this launch."""
@@ -126,12 +129,16 @@ class RuntimeLaunchArgs:
                 argv.extend(("--effort", self.effort))
             else:
                 argv.extend(("-c", f'model_reasoning_effort="{self.effort}"'))
+        if self.codex_model is not None:
+            argv.extend(("-m", self.codex_model))
         argv.extend(self.passthrough)
         return argv
 
     def recovery_argv(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Return ``(options, passthrough)`` for reproducing this launch in a command."""
-        options = ("--effort", self.effort) if self.effort is not None else ()
+        options: tuple[str, ...] = ("--effort", self.effort) if self.effort is not None else ()
+        if self.codex_model is not None:
+            options += ("--model", self.codex_model)
         return options, self.passthrough
 
 
@@ -145,19 +152,27 @@ def validate_launch_args(
 
     ``advisory`` is whether the launched session will carry advisory artifact
     authority. Runtime flags such as ``claude --bare`` or Codex hook-trust bypasses
-    can disable the hooks that enforce it, so advisory launches accept effort only.
+    can disable the hooks that enforce it, so advisory launches reject the passthrough tail.
     """
     label = _RUNTIME_LABELS[runtime]
     if args.effort is not None and args.effort not in _EFFORT_LEVELS[runtime]:
         raise LaunchArgsError(
             f"--effort for {label} sessions must be one of {', '.join(_EFFORT_LEVELS[runtime])}; got {args.effort!r}"
         )
+    if args.codex_model is not None:
+        from forge.core.runtime.codex_proxy_launch import passthrough_model
+
+        if runtime != "codex" or not args.codex_model.strip() or args.codex_model.startswith("-"):
+            raise LaunchArgsError("Codex --model needs a model name or slug.")
+        if passthrough_model(args.passthrough) is not None:
+            raise LaunchArgsError("Choose one model override: Forge --model or a Codex model option after '--'.")
     if not args.passthrough:
         return args
     if advisory:
         raise LaunchArgsError(
             "runtime arguments after '--' are not accepted for advisory-authority launches because runtime "
-            "flags can disable the hooks that enforce authority; remove them (--effort remains available)"
+            "flags can disable the hooks that enforce authority; remove them (--effort and Codex --model "
+            "remain available)"
         )
     reserved = _CLAUDE_RESERVED if runtime == "claude_code" else _CODEX_RESERVED
     for token in args.passthrough:

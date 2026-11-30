@@ -44,6 +44,13 @@ class CodexProxyLaunch:
     wire_shape: str = OPENAI_RESPONSES_PASSTHROUGH
     usage_baseline: CodexUsageBaseline | None = None
 
+    def client_args(self, args: Sequence[str]) -> Sequence[str]:
+        """Pass the exact model frozen in the routing commitment to the native client."""
+        option = _model_option(args)
+        if option is not None and option.value != self.requested_model:
+            return option.replace_value(args, self.requested_model)
+        return args
+
     def provider_args(
         self,
         run: RunIdentity,
@@ -137,6 +144,8 @@ def resolve_codex_proxy_launch(
         or listener.provider not in ("openrouter", "litellm")
     ):
         raise ValueError(f"Proxy {proxy_id!r} did not identify its Responses provider and backend.")
+    if listener.provider == "openrouter":
+        extra_args = expand_openrouter_model_arg(tuple(extra_args))
     selection = responses_model_selection(
         listener.default_model,
         listener.policy,
@@ -256,7 +265,7 @@ def passthrough_model(passthrough: Sequence[str]) -> str | None:
 
 
 def expand_openrouter_model_arg(args: tuple[str, ...]) -> tuple[str, ...]:
-    """Give the sessionless Codex client the catalog's OpenRouter slug for a short model name."""
+    """Give the Codex client the catalog's OpenRouter slug for a short model name."""
     option = _model_option(args)
     if option is None or "/" in option.value or not model_exists(option.value):
         return args
@@ -264,10 +273,35 @@ def expand_openrouter_model_arg(args: tuple[str, ...]) -> tuple[str, ...]:
     slug = next((route.model_ref for route in routes if route.source_id == "openrouter"), None)
     if slug is None:
         return args
-    value = f"model={json.dumps(slug)}" if option.flag == "-c" else slug
-    result = list(args)
-    result[option.span] = [option.flag, value]
-    return tuple(result)
+    return option.replace_value(args, slug)
+
+
+@dataclass(frozen=True)
+class ForeignDirectModel:
+    """A catalog model from another provider, which a direct (OpenAI) Codex route cannot serve."""
+
+    model: str
+    reference: str
+    template: str | None
+
+
+def foreign_direct_codex_model(args: Sequence[str]) -> ForeignDirectModel | None:
+    """Identify a catalog model whose routes prove a provider other than OpenAI.
+
+    A direct Claude route or a non-``openai/`` OpenRouter slug is proof. Unknown names and
+    models without such evidence pass through, so new native OpenAI IDs are never refused.
+    """
+    model = passthrough_model(args)
+    if model is None or not model_exists(model):
+        return None
+    routes = get_model_route_candidates(model)
+    claude = next((r for r in routes if r.kind == "direct" and r.runtime == "claude_code"), None)
+    if claude is not None:
+        return ForeignDirectModel(model, claude.model_ref, None)
+    openrouter = next((r for r in routes if r.source_id == "openrouter"), None)
+    if openrouter is not None and not openrouter.model_ref.startswith("openai/"):
+        return ForeignDirectModel(model, openrouter.model_ref, openrouter.template)
+    return None
 
 
 @dataclass(frozen=True)
@@ -275,6 +309,10 @@ class _ModelOption:
     value: str
     flag: str
     span: slice
+
+    def replace_value(self, args: Sequence[str], model: str) -> tuple[str, ...]:
+        value = f"model={json.dumps(model)}" if self.flag == "-c" else model
+        return (*args[: self.span.start], self.flag, value, *args[self.span.stop :])
 
 
 def _model_option(passthrough: Sequence[str]) -> _ModelOption | None:

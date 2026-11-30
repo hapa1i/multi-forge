@@ -31,6 +31,36 @@ def test_openrouter_catalog_model_argument(name, slug):
 
 
 @pytest.mark.parametrize(
+    "args,reference,template",
+    [
+        (("-m", "gemini-carbon"), "google/gemini-4-carbon", "openrouter-gemini"),
+        (("-c", 'model="google/gemini-4-carbon"'), "google/gemini-4-carbon", "openrouter-gemini"),
+        (("--model", "kimi-k3.1-pro"), "moonshotai/kimi-k3.1-pro", "openrouter-kimi"),
+        (("-m", "claude-opus"), "claude-opus-5-5", None),
+    ],
+)
+def test_direct_codex_identifies_another_providers_catalog_model(args, reference, template):
+    foreign = launch.foreign_direct_codex_model(args)
+    assert foreign is not None
+    assert (foreign.reference, foreign.template) == (reference, template)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("-m", "astra"),
+        ("-m", "gpt-5.5"),
+        ("-m", "gpt-6.2-astra-pro"),
+        ("-m", "gpt-native-preview"),  # uncatalogued names stay native IDs
+        ("-m", "gemini-3.1-pro-preview-customtools"),  # no route proves its provider
+        ("--search",),
+    ],
+)
+def test_direct_codex_passes_openai_and_unproven_models(args):
+    assert launch.foreign_direct_codex_model(args) is None
+
+
+@pytest.mark.parametrize(
     "name",
     ["google/gemini-4-neon", "custom/gemini-neon:free", "private-deployment", "gemini-3.1-pro-preview-customtools"],
 )
@@ -100,6 +130,15 @@ def test_managed_creation_resolves_template_and_model_precedence(proxy):
     assert preflight.proxy_responses == "proxy_supported"
     assert (selected.requested_model, selected.dispatched_model) == (REQUESTED, MAPPED)
     assert selected.notices == (f"OpenRouter ZDR fallback: requested {REQUESTED}, dispatching {MAPPED}.",)
+
+
+@pytest.mark.parametrize("provider,expected", [("openrouter", "google/gemini-4-carbon"), ("litellm", "gemini-carbon")])
+@pytest.mark.parametrize("args", [("-m", "gemini-carbon"), ("--config=model='gemini-carbon'",)])
+def test_managed_launch_commits_the_model_passed_to_codex(proxy, provider, expected, args):
+    proxy.listener.return_value = proxies.ResponsesListener("default", {}, provider, provider)
+    _, launch_plan = launch.resolve_codex_proxy_launch(proxy_name="primary", extra_args=args)
+    assert launch_plan.requested_model == launch_plan.dispatched_model == expected
+    assert launch.passthrough_model(launch_plan.client_args(args)) == expected
 
 
 def test_resume_inspects_only_the_recorded_listener_and_replays_exact_slug(proxy):

@@ -41,8 +41,9 @@ live test. The LiteLLM template also relays Responses subresources and uses the 
 ## Managed sessions
 
 ```bash
-forge session start coding --runtime codex --proxy openrouter-gemini
+forge session start coding --runtime codex --proxy openrouter-gemini --model gemini-carbon
 forge session resume coding
+forge session resume coding --model gemini-neon
 forge session start impl --runtime codex --resume-from plan --strategy structured --task "Implement the plan" --proxy openrouter-gemini
 forge session resume impl --task "Run the tests"
 ```
@@ -51,10 +52,17 @@ Choose the route at creation. Omit both route flags or use `--no-proxy` for nati
 session uses the listener's credential and keeps its ID, template and loopback address. Restore that instance if it
 stops. A replacement on the same port cannot receive the session's history.
 
-The first launch uses the proxy's default model unless you pass `-- -m <slug>`. A bare resume uses the requested model
-from the last verified, completed user turn, including a model selected in the TUI. With no completed turn, Forge uses
-the initial launch selection. If the listener would map that slug to a different model, restore the original fallback or
-start a fresh session. An explicit switch to a different requested model uses its current mapping.
+On start or resume, use Forge `--model <name>`, or pass a native option after `--` such as `-- -m <name>` or
+`-- -c 'model="gemini-carbon"'`. Choose one of the Forge and native forms. OpenRouter expands catalog aliases such as
+`gemini-carbon` to `google/gemini-4-carbon` and accepts full slugs. For LiteLLM, use its deployment name. For direct
+Codex, use a native model ID. Direct Codex reaches OpenAI only, so Forge refuses another provider's catalog model, such
+as `gemini-carbon` or `claude-opus`, before creating the session and names a proxy to add. Omitting the model on the
+first proxy launch selects the proxy default.
+
+A bare proxy resume uses the requested model from the last verified, completed user turn, including a model selected in
+the TUI. With no completed turn, Forge uses the initial launch selection. If the listener would map that slug to a
+different model, restore the original fallback or start a fresh session. An explicit switch to a different requested
+model uses its current mapping.
 
 If a completed turn is waiting for the proxy's accounting record, retry the same resume command after the record
 arrives. Forge checks the original thread and launch again before sending history. A timed-out resume or a clean abort

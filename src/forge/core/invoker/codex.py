@@ -62,6 +62,7 @@ from forge.core.runtime.codex_preflight import (
 from forge.core.runtime.codex_proxy_launch import (
     CODEX_PROXY_TOKEN_VAR,
     CodexProxyLaunch,
+    passthrough_model,
 )
 from forge.core.runtime.codex_resume_usage import (
     NativeUsageUnavailable,
@@ -278,7 +279,7 @@ def prepare_codex_request(
     subcommand. Options go BEFORE the subcommand (probe stage 60 form A:
     ``codex exec --json --sandbox X resume <thread_id>``); the prompt still arrives on
     stdin (probe stage 61 verified the stdin-prompt + resume combination).
-    ``extra_args`` (a managed launch's ``--effort`` and ``--`` tail) join the options
+    ``extra_args`` (a managed launch's model, effort and native options) join the options
     before that subcommand.
     Explicit ``worker=True`` applies native delegation/memory restrictions after
     those overrides. Managed root callers keep their normal configuration.
@@ -296,6 +297,7 @@ def prepare_codex_request(
         if run is None:
             raise ValueError("Managed Codex proxy launch requires an active Forge run.")
         env.update({key: os.environ[key] for key in _MANAGED_IDENTITY_VARS if key in os.environ})
+        extra_args = proxy_launch.client_args(extra_args)
         argv[1:1] = proxy_launch.provider_args(run, extra_args, env=env, cwd=cwd or os.getcwd())
     else:
         stamp_run_identity(env, derive=True)
@@ -325,7 +327,7 @@ def prepare_codex_request(
         cwd=cwd,
         timeout_seconds=timeout_seconds,
         label=label,
-        model=proxy_launch.dispatched_model if proxy_launch else model,
+        model=proxy_launch.dispatched_model if proxy_launch else model or passthrough_model(extra_args),
         provider=proxy_launch.provider if proxy_launch else "openai",
         proxy_id=proxy_launch.proxy_id if proxy_launch else None,
         output_format=None,  # Codex --json is already in argv.

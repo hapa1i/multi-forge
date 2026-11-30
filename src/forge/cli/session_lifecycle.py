@@ -1055,7 +1055,7 @@ def launch_new_session(
     "direct_model",
     type=str,
     default=None,
-    help="Select a catalog model for this interactive session",
+    help="Select a catalog model for Claude or a model name/slug for Codex",
 )
 @click.option(
     "--model-tier",
@@ -1334,7 +1334,7 @@ def start(
     "direct_model",
     type=str,
     default=None,
-    help="Select a catalog model for this and future resumes",
+    help="Claude catalog model for this and future resumes; Codex model name/slug, replayed by later proxy resumes",
 )
 @click.option(
     "--model-tier",

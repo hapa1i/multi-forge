@@ -21,9 +21,11 @@ from forge.core.reactive.env import (
     RunIdentity,
 )
 from forge.core.runtime.codex_preflight import CodexPreflight
+from forge.core.runtime.codex_proxy_launch import CodexProxyLaunch, passthrough_model
 from forge.session.codex_invoke import (
     _build_codex_proxy_argv,
     _build_codex_proxy_env,
+    build_codex_interactive_launch,
     invoke_codex_bare_proxy,
     invoke_codex_interactive,
     max_initial_prompt_bytes,
@@ -409,3 +411,29 @@ class TestBareProxyInvoke:
         invoke_codex_bare_proxy(base_url=_PROXY_BASE, direct_openrouter=True, passthrough=selection)
         mock_run.assert_called_once()
         assert mock_run.call_args.args[0] == [*_PROXY_BASE_ARGV, "-c", 'service_tier="default"', *selection]
+
+
+@pytest.mark.parametrize("model_args", [("-m", "gemini-carbon"), ("-c", 'model="gemini-carbon"')])
+def test_interactive_proxy_launch_sends_the_committed_slug(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, model_args: tuple[str, ...]
+) -> None:
+    """The TUI must send the slug the routing journal committed, not the alias the user typed.
+
+    Without the rewrite the alias suppresses provider_args' own ``-m`` and reaches OpenRouter unexpanded.
+    """
+    monkeypatch.setattr("forge.core.runtime.codex_proxy_launch.openrouter_launch_defaults", lambda *_, **__: [])
+    slug = "google/gemini-4-carbon"
+    launch = CodexProxyLaunch(
+        "bound", "openrouter-gemini", "http://127.0.0.1:8097", "openrouter", "openrouter", slug, slug, True
+    )
+    argv, _ = build_codex_interactive_launch(
+        preflight=_preflight(auth_source="forge_proxy", billing_mode="unknown", auth_method="proxy_token"),
+        session_name="impl",
+        forge_root=str(tmp_path),
+        run_identity=_IDENTITY,
+        extra_args=model_args,
+        proxy_launch=launch,
+        cwd=str(tmp_path),
+    )
+    assert passthrough_model(argv[1:]) == slug
+    assert not [arg for arg in argv if "gemini-carbon" in arg and slug not in arg]

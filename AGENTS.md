@@ -49,6 +49,9 @@ Use `uv` for dependencies and `make` for the standard workflow:
 - `make build` validates dependency exports, then builds the source distribution and wheel with hashed build constraints
   using an installed Python 3.11--3.13.
 - `uv run forge --help` checks the CLI entry point.
+- `uv run forge codex start --proxy <id-or-template>` launches a sessionless Codex TUI through a direct OpenRouter proxy
+  or `codex-responses-local`. Pass Codex arguments after `--`; see [Codex proxy setup](docs/end-user/codex_proxy.md) for
+  credentials, endpoint-specific smoke checks, and shared spend caps.
 - `forge session delete --all` and `forge session purge --all` select only the current Forge project and require a local
   `.forge/`. Add `--verbose` for full inventories; `forge session purge --all --json` is a read-only preview. See
   [session cleanup](docs/end-user/session.md#session-cleanup) before using `--force`: it also clears abandoned worker

@@ -236,6 +236,11 @@ class TestPrepareCodexRequest:
         assert req.output_format is None and req.base_url is None and req.provider == "openai"
         assert req.proxy_id is None
 
+    def test_native_model_override_reaches_argv_and_usage_attribution(self):
+        req = prepare_codex_request(prompt="hi", preflight=_preflight(), attribution=None, extra_args=["-m", "native"])
+        assert req.argv[-2:] == ["-m", "native"]
+        assert req.model == "native"
+
     def test_sandbox_override(self):
         req = prepare_codex_request(
             prompt="hi", preflight=_preflight(), attribution=Attribution(command="bridge"), sandbox="read-only"

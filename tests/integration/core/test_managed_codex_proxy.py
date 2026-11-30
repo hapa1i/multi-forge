@@ -56,7 +56,6 @@ def start_responses_proxy(tmp_path, monkeypatch):
         "[analytics]\nenabled=false\n[feedback]\nenabled=false\n"
     )
     port = allocate_ephemeral_port()
-    template = "codex-responses-openrouter"
     upstream = _stub.ResponsesStub(tmp_path / "capture")
     respond = upstream.respond
 
@@ -68,7 +67,7 @@ def start_responses_proxy(tmp_path, monkeypatch):
     with upstream:
 
         @contextmanager
-        def serve(proxy_id, *, settings=None):
+        def serve(proxy_id, *, settings=None, template="codex-responses-openrouter"):
             path = get_forge_home() / "proxies" / proxy_id / "proxy.yaml"
             if not path.exists():
                 _register_proxy_for_test(
@@ -102,7 +101,9 @@ def start_responses_proxy(tmp_path, monkeypatch):
 @pytest.fixture
 def proxy(start_responses_proxy):
     serve, upstream = start_responses_proxy
-    with serve("bound", settings={"costs": {"caps": {"per_day": 0.03}, "on_cap_hit": "reject"}}):
+    with serve(
+        "bound", template="openrouter-gemini", settings={"costs": {"caps": {"per_day": 0.03}, "on_cap_hit": "reject"}}
+    ):
         yield upstream
 
 
@@ -132,9 +133,8 @@ def test_proxy_only_managed_start_and_resume(proxy):
         "structured",
         "--task",
         "Read fixture.txt using the local shell and reply.",
-        "--",
-        "-m",
-        "google/gemini-4-carbon",
+        "--model",
+        "gemini-carbon",
     )
     first_thread, first = read_turn()
     assert [r["sent"] for r in proxy.records] == ["tool", "done"]
@@ -178,6 +178,7 @@ def test_both_resume_forms_check_bound_listener_and_live_fallback_before_commit(
     serve, upstream = start_responses_proxy
     runner = CliRunner()
     requested, fallback = "openai/gpt-6.2-astra", "google/gemini-4-carbon"
+    switched = "google/gemini-4-neon"  # catalog alias gemini-neon; distinct from both slugs above
     with serve("bound"):
         result = runner.invoke(
             main,
@@ -224,12 +225,25 @@ def test_both_resume_forms_check_bound_listener_and_live_fallback_before_commit(
         refuses("bound", "other")
     with serve("bound", settings={"zdr_fallbacks": {requested: fallback}}):
         refuses(requested, fallback)
+    followup = ["session", "resume", "replay", "--task", "FORGE_FOLLOWUP: read the last answer"]
     with serve("bound", settings={"zdr_fallbacks": {}}):
-        result = runner.invoke(main, ["session", "resume", "replay", "--task", "FORGE_FOLLOWUP: read the last answer"])
+        result = runner.invoke(main, followup)
+        assert result.exit_code == 0, (result.output, result.exception)
+        replayed = store.read().confirmed.codex
+        assert replayed and replayed.completed_turn
+        assert (replayed.completed_turn.requested_model, replayed.completed_turn.dispatched_model) == (
+            requested,
+            requested,
+        )
+
+        result = runner.invoke(main, [*followup, "--model", "gemini-neon"])
         assert result.exit_code == 0, (result.output, result.exception)
     resumed = store.read()
     assert resumed.confirmed.codex and resumed.confirmed.codex.thread_id == state.confirmed.codex.thread_id
-    assert len(read_routing_events(Path.cwd(), resumed)) == len(history) + 1
+    assert resumed.confirmed.codex.completed_turn
+    assert resumed.confirmed.codex.completed_turn.requested_model == switched
+    assert resumed.confirmed.codex.completed_turn.dispatched_model == switched
+    assert len(read_routing_events(Path.cwd(), resumed)) == len(history) + 2
     assert upstream.records[-1]["sent"] == "followup"
 
 

@@ -66,6 +66,7 @@ def checked_launch_args(
     """
     args = RuntimeLaunchArgs(
         effort=ctx.params.get("effort"),
+        codex_model=ctx.params.get("direct_model") if runtime == "codex" else None,
         passthrough=tuple(ctx.meta.get(PASSTHROUGH_META_KEY, ())),
     )
     if ctx.params.get("no_launch") and not args.is_empty:

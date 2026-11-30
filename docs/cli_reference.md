@@ -199,7 +199,9 @@ wins, and a new Claude request without an explicit proxy stays direct. A non-Cla
 admissible packaged-catalog proxy and prints the resolved route on stderr before launch. `--no-launch` may still start
 that proxy and persist route intent. Bare resume and inherited-route fork reuse stored neutral route intent rather than
 selecting again; recovery preserves the complete intended lifecycle command when an explicit replacement is needed.
-`session adopt --model` remains Claude-only, and Codex rejects these Claude-runtime route flags.
+`session adopt --model` remains Claude-only. Codex start and resume accept `--model` for the selected provider.
+OpenRouter expands catalog aliases, LiteLLM takes deployment names, and direct Codex takes native model IDs. See the
+[managed Codex guide](end-user/codex_proxy.md#managed-sessions) for native overrides and resume defaults.
 
 Forge `--model` is not Claude Code's in-conversation `/model`: the former resolves durable session launch routing before
 the child starts; the latter changes runtime-native state inside an active Claude conversation.

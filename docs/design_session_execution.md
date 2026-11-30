@@ -305,6 +305,11 @@ All CLI-owned (§3.5):
 | `context_delivery`                             | `initial_message \| session_start_hook \| hook_undelivered`; `None` for bare interactive starts (a transfer-delivery fact) |
 
 Proxy-backed runs record `proxy_token`, `forge_proxy`, and `unknown` as the local auth method, source and billing mode.
+On start and resume, Forge `--model` and native Codex model options select a model on the chosen route. After verifying
+an OpenRouter listener, Forge expands catalog aliases and passes the requested slug to Codex. LiteLLM deployment names
+and direct Codex model IDs pass through literally. A direct route refuses, before session writes or curation, a catalog
+model whose routes prove another provider: a direct Claude route or a non-`openai/` OpenRouter slug. Unknown names pass.
+
 The routing journal freezes the session instance and the requested and dispatched slugs for each launch.
 `confirmed.codex.completed_turn` identifies the last proven foreground selection on the bound thread.
 `reconciled_run_id` ties verified evidence to its launch. When the native process returns, `pending_exit` records its

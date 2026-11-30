@@ -138,6 +138,7 @@ def build_codex_interactive_launch(
     env = sanitize_codex_child_env(preflight, proxy_launch=proxy_launch)
     argv: list[str] = ["codex"]
     if proxy_launch is not None:
+        extra_args = proxy_launch.client_args(extra_args)
         argv.extend(proxy_launch.provider_args(run_identity, extra_args, env=env, cwd=cwd or os.getcwd()))
     if resume_thread_id is not None:
         argv += ["resume", "--sandbox", sandbox, *extra_args, resume_thread_id]
