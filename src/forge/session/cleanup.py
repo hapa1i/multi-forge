@@ -11,6 +11,7 @@ applying. Native conversations are always retained.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -46,8 +47,14 @@ class SessionCleanupResult:
     skipped_active: list[str] = field(default_factory=list)
     skipped_unparseable: list[str] = field(default_factory=list)
     skipped_project_compatibility: list[ProjectCompatibilitySkip] = field(default_factory=list)
-    failed: list[tuple[str, str]] = field(default_factory=list)
+    errors: list[tuple[str, str]] = field(default_factory=list)
     aborted_error: str | None = None
+    refused_plans: list[SessionDeletionPlan] = field(default_factory=list)
+
+    @property
+    def failed(self) -> list[tuple[str, str]]:
+        """Include both plan refusals and exceptions in the failure summary."""
+        return [(plan.name, "; ".join(plan.refusals)) for plan in self.refused_plans] + self.errors
 
     @property
     def aborted(self) -> bool:
@@ -77,9 +84,9 @@ class SessionCleanupResult:
         """Return the number of surfaced cleanup failures."""
         return len(self.failed) + (1 if self.aborted_error is not None else 0)
 
-    def failure_items(self) -> list[tuple[str, str]]:
+    def failure_items(self, *, include_plan_refusals: bool = True) -> list[tuple[str, str]]:
         """Return cleanup failures as display-ready (name, error) pairs."""
-        items = list(self.failed)
+        items = self.failed if include_plan_refusals else list(self.errors)
         if self.aborted_error is not None:
             items.insert(0, ("active session registry", self.aborted_error))
         return items
@@ -129,6 +136,7 @@ def clean_old_sessions(
     force: bool = False,
     discard_abandoned_leases: bool = False,
     detailed_worker_refusals: bool = False,
+    on_planned: Callable[[Sequence[SessionDeletionPlan]], None] | None = None,
 ) -> SessionCleanupResult:
     """Delete sessions whose last_accessed_at is older than the threshold.
 
@@ -142,6 +150,7 @@ def clean_old_sessions(
         delete_branch: Delete git branches (requires delete_worktree=True).
         force: Bypass dirty-worktree protection (only relevant when delete_worktree=True).
         discard_abandoned_leases: An explicit --force from the manual cleanup command.
+        on_planned: Report the complete selection before any admitted plan is applied.
     """
     result = SessionCleanupResult()
     manager = SessionManager()
@@ -206,20 +215,22 @@ def clean_old_sessions(
                 detailed_worker_refusals=detailed_worker_refusals,
             )
             if plan.refusals:
-                result.failed.append((name, "; ".join(plan.refusals)))
+                result.refused_plans.append(plan)
             else:
                 result.plans.append(plan)
         except Exception as e:
-            result.failed.append((name, str(e)))
+            result.errors.append((name, str(e)))
             logger.debug("Failed to plan cleanup for '%s': %s", name, e, exc_info=True)
 
+    if on_planned is not None:
+        on_planned((*result.plans, *result.refused_plans))
     if apply:
         for plan in result.plans:
             try:
-                apply_session_deletion(manager.index_store, plan)
+                apply_session_deletion(manager.index_store, plan, detailed_worker_refusals=detailed_worker_refusals)
                 result.deleted.append(plan.name)
             except Exception as e:
-                result.failed.append((plan.name, str(e)))
+                result.errors.append((plan.name, str(e)))
                 logger.debug("Failed to clean session '%s': %s", plan.name, e, exc_info=True)
 
     return result

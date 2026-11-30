@@ -72,6 +72,43 @@ def test_named_delete_groups_abandoned_leases_and_gives_recovery_once(tmp_path, 
     assert first.exists() and second.exists()
 
 
+@pytest.mark.parametrize("verbose", [False, True])
+@pytest.mark.parametrize("retry", [False, True])
+def test_delete_reports_leases_created_during_confirmation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verbose: bool, retry: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    index = IndexStore()
+    publish_session_from_fields(index, "subject", tmp_path, tmp_path)
+    if retry:
+        plan = deletion.plan_session_deletion(index, "subject", forge_root=str(tmp_path))
+        deletion._save_retry(cleanup_state_path(tmp_path, "subject"), plan)
+    leases: list[Path] = []
+
+    def confirm(prompt: str, *, err: bool) -> bool:
+        leases.extend([_lease(tmp_path, "subject"), _lease(tmp_path, "subject")])
+        return True
+
+    monkeypatch.setattr("forge.cli.session_delete.click.confirm", confirm)
+    args = ["sess", "delete", "subject"]
+    if verbose:
+        args.append("--verbose")
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 1
+    assert len(leases) == 2 and all(path.exists() for path in leases)
+    assert SessionStore(str(tmp_path), "subject").exists()
+    if retry:
+        assert "outside the saved inventory" in result.stderr
+        assert f"forge session delete subject --yes --forge-root {tmp_path}" in result.stderr
+    else:
+        assert "Preview the selection again" in result.stderr
+    if verbose or retry:
+        assert all(str(path) in result.stderr for path in leases), result.stderr
+    else:
+        assert "2 abandoned leases" in result.stderr and str(leases[0].parent) in result.stderr
+        assert all(path.name not in result.stderr for path in leases)
+
+
 @pytest.mark.parametrize("verb", ["delete", "purge", "clean"])
 def test_manual_force_clears_only_abandoned_leases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
     monkeypatch.chdir(tmp_path)

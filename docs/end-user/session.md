@@ -283,7 +283,8 @@ another selected session is removed. Any refusal or failure produces a nonzero e
 Named and bulk delete, purge and age-based clean previews group sessions by their owning project and explain refusals.
 They summarize routine Forge files and list affected worktrees, branches, user-authored transfer notes and external
 files. Purge also shows each selected native path, including conversations created outside Forge. Use `--verbose` for
-individual Forge paths and exclusions.
+individual Forge paths and exclusions, including those for refused sessions. With `clean --yes --verbose`, Forge prints
+the inventory before the first deletion.
 
 You can run `session list` while another project is cleaning up. When the shared index is busy, Forge shows a snapshot
 of confirmed sessions and prints a hint on stderr, including with `--json`. Sessions being created and older records

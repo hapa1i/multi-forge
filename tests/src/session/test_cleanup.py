@@ -120,10 +120,10 @@ class TestCleanOldSessions:
         seed("fail")
         seed("succeed")
 
-        def apply(index, plan):
+        def apply(index, plan, **kwargs):
             if plan.name == "fail":
                 raise OSError("disk full")
-            return apply_session_deletion(index, plan)
+            return apply_session_deletion(index, plan, **kwargs)
 
         monkeypatch.setattr("forge.session.cleanup.apply_session_deletion", apply)
         result = clean_old_sessions(30)

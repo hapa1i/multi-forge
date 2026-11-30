@@ -99,10 +99,10 @@
       "tokens": 24761
     },
     "docs/end-user/session.md": {
-      "sha256": "9922a0437c0cbac71089908a1d663b33e3c7606a2093f7d575a73eeaf186e442",
+      "sha256": "91bfcaa88e72b0e929c85512ca326ebf1aeaab89ef97bd479e18901dcfadeae1",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 28509
+      "tokens": 28548
     },
     "src/skills/qa/SKILL.md": {
       "sha256": "b77bbc8b673c69065d42d459615eae15d869e80acc5eede5119f7f97e2b22d75",

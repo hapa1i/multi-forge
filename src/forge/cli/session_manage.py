@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -260,6 +261,12 @@ def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete
         raise click.UsageError("--delete-branch requires --delete-worktree")
     from forge.cli.session_delete import print_cleanup_plans, print_cleanup_refusal
     from forge.session.cleanup import clean_old_sessions
+    from forge.session.deletion import SessionDeletionPlan
+
+    def report_plans(plans: Sequence[SessionDeletionPlan]) -> None:
+        if yes and not verbose:
+            plans = [plan for plan in plans if plan.refusals]
+        print_cleanup_plans(plans, compact=not verbose)
 
     result = clean_old_sessions(
         older_than_days=older_than,
@@ -269,12 +276,11 @@ def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete
         force=force,
         discard_abandoned_leases=force,
         detailed_worker_refusals=verbose,
+        on_planned=report_plans,
     )
     if result.is_empty:
         console.print(f"[dim]No sessions older than {older_than} days found.[/dim]")
         return
-    if not yes or verbose:
-        print_cleanup_plans(result.plans, compact=not verbose)
     if not yes:
         console.print(f"Would delete {len(result.plans)} session(s).")
         if result.plans:
@@ -293,7 +299,7 @@ def clean(older_than: int, yes: bool, force: bool, delete_worktree: bool, delete
     for skip in result.skipped_project_compatibility:
         print_cleanup_refusal(f"{skip.target} ({skip.state})", skip.reason)
         print_tip(skip.recovery, console=console)
-    for name, reason in result.failure_items():
+    for name, reason in result.failure_items(include_plan_refusals=False):
         print_cleanup_refusal(name, reason)
     if result.should_exit_nonzero:
         print_error("Session cleanup refused or failed one or more targets.")
