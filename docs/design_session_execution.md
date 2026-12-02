@@ -312,12 +312,15 @@ the planner's per-tier rule. Forge refuses a name that those maps resolve to dif
 deployment names and direct Codex model IDs pass through literally. A direct route refuses, before session writes or
 curation, a catalog model whose routes prove another provider: a direct Claude route or a non-`openai/` OpenRouter slug.
 Direct checks and OpenRouter alias expansion share catalog normalization, including surrounding whitespace and Claude's
-`[1m]` spelling. Unknown native names pass. Recovery checks the registry before suggesting a proxy. A routable match
-uses the saved instance configuration and ID. An unclaimed template name uses its template configuration. Ambiguous
-names are skipped. A named proxy must serve OpenRouter Responses. For a Claude alias, its pre-ZDR maps must yield one
-slug for the requested model. An explicit full slug passes through literally. Recovery offers a spelling change only
-when the replacement slug identifies the same catalog model. When recovery can only suggest a generic proxy, it still
-gives the OpenRouter spelling if the catalog supplies one.
+`[1m]` spelling. Unknown native names pass.
+
+Before recommending a registered proxy ID, recovery verifies the loopback listener's ID, template and OpenRouter
+Responses support. It reads the pre-ZDR model mappings from that listener. For an unclaimed template name, recovery
+checks the configured Responses source and model mappings. It skips ambiguous names and unreachable or mismatched
+listeners. For a Claude alias, the maps must yield one slug for the requested model. An explicit full slug passes
+through literally. Recovery offers a spelling change only when the replacement slug identifies the same catalog model.
+If the registry is unreadable or no candidate qualifies, the generic proxy hint still gives the OpenRouter spelling when
+the catalog supplies one.
 
 The routing journal freezes the session instance and the requested and dispatched slugs for each launch.
 `confirmed.codex.completed_turn` identifies the last proven foreground selection on the bound thread.

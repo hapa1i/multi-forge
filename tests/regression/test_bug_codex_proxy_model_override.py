@@ -1,7 +1,7 @@
 """The proxy launcher respects the same model precedence when reporting and building argv."""
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 import yaml
@@ -14,7 +14,12 @@ from forge.core.ops.session import ForgeOpError
 from forge.core.runtime.codex_proxy_launch import expand_openrouter_model_arg
 from forge.core.runtime.launch_args import RuntimeLaunchArgs
 from forge.proxy.proxies import ProxyEntry, ProxyRegistry, ProxyRegistryStore
-from forge.proxy.proxy_orchestrator import create_proxy_file
+from forge.proxy.proxy_orchestrator import (
+    ProxyNotResponsesCapableError,
+    ProxyUnreachableError,
+    ResponsesListener,
+    create_proxy_file,
+)
 from forge.session.codex_invoke import _build_codex_proxy_argv, passthrough_model
 
 pytestmark = pytest.mark.regression
@@ -192,15 +197,29 @@ def test_recovery_skips_a_template_name_shared_by_two_active_instances():
 
 
 @pytest.mark.parametrize(
-    "name,template,status,expected",
+    "name,template,status,listener_result,expected",
     [
-        ("openrouter-gemini", "litellm-anthropic", "healthy", "openrouter-gemini-flash"),
-        ("openrouter-gemini", "openrouter-anthropic", "stopped", "openrouter-gemini-flash"),
-        ("openrouter-gemini", "openrouter-anthropic", "healthy", "openrouter-gemini"),
-        ("serving-gemini", "openrouter-gemini", "healthy", "serving-gemini"),
+        (
+            "openrouter-gemini",
+            "litellm-anthropic",
+            "healthy",
+            ProxyNotResponsesCapableError("openai_translated"),
+            "openrouter-gemini-flash",
+        ),
+        ("openrouter-gemini", "codex-responses-local", "healthy", "litellm", "openrouter-gemini-flash"),
+        ("openrouter-gemini", "openrouter-anthropic", "stopped", None, "openrouter-gemini-flash"),
+        ("openrouter-gemini", "openrouter-anthropic", "healthy", "openrouter", "openrouter-gemini"),
+        ("serving-gemini", "openrouter-gemini", "healthy", "openrouter", "serving-gemini"),
+        (
+            "dead-gemini",
+            "openrouter-gemini",
+            "healthy",
+            ProxyUnreachableError("connection refused"),
+            "openrouter-gemini-flash",
+        ),
     ],
 )
-def test_recovery_uses_the_selected_instances_saved_config(name, template, status, expected):
+def test_recovery_checks_the_selected_listener(name, template, status, listener_result, expected):
     url = "http://localhost:8201"
     create_proxy_file(
         proxy_id=name, template=template, base_url=url, port=8201, upstream_base_url="http://localhost:9000"
@@ -211,20 +230,58 @@ def test_recovery_uses_the_selected_instances_saved_config(name, template, statu
         overlay = get_user_template_path("openrouter-gemini")
         overlay.parent.mkdir()
         overlay.write_text(read_shipped_template("codex-responses-local"))
-    with pytest.raises(ForgeOpError) as error:
+    with patch("forge.proxy.proxy_orchestrator.read_responses_listener") as read:
+        if isinstance(listener_result, Exception):
+            read.side_effect = listener_result
+        else:
+            read.return_value = ResponsesListener(None, {}, listener_result, listener_result)
+        with pytest.raises(ForgeOpError) as error:
+            require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
+        assert f"Add --proxy {expected}." in str(error.value)
+        if status == "healthy":
+            read.assert_called_once_with(url, expected_proxy_id=name, expected_template=template, timeout_s=ANY)
+        else:
+            read.assert_not_called()
+
+
+def test_fable_recovery_skips_a_saved_mapping_that_the_listener_has_not_loaded():
+    name, template, url = "team", "openrouter-anthropic", "http://localhost:8201"
+    create_proxy_file(
+        proxy_id=name, template=template, base_url=url, port=8201, upstream_base_url="http://localhost:9000"
+    )
+    entry = ProxyEntry(name, template, url, 8201, status="healthy")
+    ProxyRegistryStore().write(ProxyRegistry(proxies={name: entry}))
+    policy = {"requested_model_alternatives": {"opus": {"claude-fable-5-2": "anthropic/claude-sonnet-5"}}}
+    live = ResponsesListener(None, policy, "openrouter", "openrouter")
+    with (
+        patch("forge.proxy.proxy_orchestrator.read_responses_listener", return_value=live),
+        pytest.raises(ForgeOpError, match="Add --proxy <id-or-template>"),
+    ):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="fable"))
+
+
+def test_recovery_skips_non_loopback_registry_address_before_contacting_it():
+    name = "remote-gemini"
+    entry = ProxyEntry(name, "openrouter-gemini", "http://example.test:8201", 8201, status="healthy")
+    ProxyRegistryStore().write(ProxyRegistry(proxies={name: entry}))
+    with (
+        patch("forge.proxy.proxy_orchestrator.read_responses_listener") as read,
+        pytest.raises(ForgeOpError, match=r"Add --proxy openrouter-gemini-flash\."),
+    ):
         require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
-    assert f"Add --proxy {expected}." in str(error.value)
+    read.assert_not_called()
 
 
-def test_corrupt_registry_keeps_direct_refusal_and_catalog_slug():
+@pytest.mark.parametrize("damaged", [b"{", b"\xff"], ids=["invalid-json", "invalid-utf8"])
+def test_corrupt_registry_keeps_direct_refusal_and_catalog_slug(damaged):
     registry = ProxyRegistryStore().registry_path
     registry.parent.mkdir()
-    registry.write_text("{")
+    registry.write_bytes(damaged)
     with pytest.raises(ForgeOpError) as error:
         require_direct_codex_model(RuntimeLaunchArgs(codex_model="vertex_ai/gemini-4-carbon"))
     assert "--proxy <id-or-template>" in str(error.value)
     assert "For OpenRouter, use 'google/gemini-4-carbon' in your model option." in str(error.value)
-    assert registry.read_text() == "{"
+    assert registry.read_bytes() == damaged
 
 
 @pytest.mark.parametrize(
