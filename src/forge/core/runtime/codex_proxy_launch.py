@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -11,14 +12,11 @@ from typing import Any
 
 import yaml
 
-from forge.core.models.catalog import model_exists
 from forge.core.models.model_reference import strip_transport_model_suffix
 from forge.core.models.model_routes import (
     ModelRouteCandidate,
-    ModelRouteCatalogError,
-    get_model_route_candidates,
+    known_model_route_key,
     load_model_route_catalog,
-    normalize_model_route_request,
     proxy_tier_models,
 )
 from forge.core.reactive.env import RunIdentity
@@ -33,8 +31,12 @@ from forge.core.runtime.codex_preflight import (
     preflight_codex,
 )
 from forge.core.runtime.codex_usage import CodexUsageBaseline
+from forge.core.state import StateCorruptedError, StateUnreadableError
 from forge.core.wire_shapes import OPENAI_RESPONSES_PASSTHROUGH
+from forge.proxy.proxies import ProxyRegistry
 from forge.session.models import ProxyIntent
+
+logger = logging.getLogger(__name__)
 
 CODEX_PROXY_TOKEN_VAR = "FORGE_CODEX_PROXY_TOKEN"
 
@@ -282,8 +284,9 @@ def expand_openrouter_model_arg(args: tuple[str, ...], policy: Mapping[str, Any]
     option = _model_option(args)
     if option is None or "/" in option.value:
         return args
-    if model_exists(option.value):
-        routes = get_model_route_candidates(option.value)
+    route_key = known_model_route_key(option.value)
+    if route_key is not None:
+        routes = load_model_route_catalog().routes_for(route_key)
         slug = next((route.model_ref for route in routes if route.source_id == "openrouter"), None)
         if slug is not None:
             return option.replace_value(args, slug)
@@ -301,7 +304,7 @@ class ForeignDirectModel:
 
     model: str
     reference: str
-    template: str | None
+    proxy_name: str | None
     proxy_slug: str | None
 
 
@@ -314,55 +317,92 @@ def foreign_direct_codex_model(args: Sequence[str]) -> ForeignDirectModel | None
     model = passthrough_model(args)
     if model is None:
         return None
-    try:
-        request = normalize_model_route_request(model)
-    except ModelRouteCatalogError:
+    route_key = known_model_route_key(model)
+    if route_key is None:
         return None
-    routes = load_model_route_catalog().routes_for(request.route_key)
+    routes = load_model_route_catalog().routes_for(route_key)
     claude = next((r for r in routes if r.kind == "direct" and r.runtime == "claude_code"), None)
-    if claude is not None:
-        template, slug = _openrouter_template_route(model)
-        return ForeignDirectModel(model, claude.model_ref, template, slug)
     openrouter = [route for route in routes if route.source_id == "openrouter"]
-    if openrouter and not openrouter[0].model_ref.startswith("openai/"):
-        template, slug = _openrouter_template_route(model, openrouter)
-        return ForeignDirectModel(model, openrouter[0].model_ref, template, slug)
-    return None
+    if claude is not None:
+        reference = claude.model_ref
+    elif openrouter and not openrouter[0].model_ref.startswith("openai/"):
+        reference = openrouter[0].model_ref
+    else:
+        return None
+    name, slug = _openrouter_recovery_route(model, route_key, openrouter)
+    return ForeignDirectModel(model, reference, name, slug)
 
 
-def _openrouter_template_route(
-    model: str, catalog_routes: Sequence[ModelRouteCandidate] = ()
+def _openrouter_recovery_route(
+    model: str, route_key: str, catalog_routes: Sequence[ModelRouteCandidate]
 ) -> tuple[str | None, str | None]:
-    """Find an OpenRouter Responses template and the slug the launch would request."""
-    from forge.backend.responses import available_responses_source
+    """Find a proxy for this model without starting one during a direct-session refusal."""
     from forge.backend.sources import OPENROUTER_TEMPLATE_NAMES
-    from forge.config.loader import load_config
-    from forge.proxy.model_routes import requested_proxy_model_maps
+    from forge.proxy.proxies import AmbiguousProxyError, ProxyRegistryStore
+
+    catalog_slug = catalog_routes[0].model_ref if catalog_routes else None
+    try:
+        registry = ProxyRegistryStore().read()
+    except (StateCorruptedError, StateUnreadableError, OSError) as exc:
+        logger.debug("Cannot name a recovery proxy without its registry: %s", exc)
+        return None, catalog_slug
 
     preferred = [route.template for route in catalog_routes if route.template]
+    proxy_for_literal_slug = None
     for template in dict.fromkeys((*preferred, *OPENROUTER_TEMPLATE_NAMES)):
         try:
-            proxy = load_config(template=template).proxy
-            source = available_responses_source(
-                proxy.backend, proxy.preferred_provider, proxy.wire_shape, proxy.get_provider().base_url
-            )
-            if source is None or source.id != "openrouter":
-                continue
-            if catalog_routes:
-                return template, catalog_routes[0].model_ref
-            tiers, alternatives = requested_proxy_model_maps(proxy)
-            slug = _mapped_openrouter_slug(model, tiers, alternatives)
-        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            candidate = _recovery_proxy_model(registry, template, model, catalog_slug)
+        except (AmbiguousProxyError, StateCorruptedError, OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            logger.debug("Skipping recovery proxy %s (%s)", template, type(exc).__name__)
             continue
-        if slug is not None:
-            return template, slug
-    return None, None
+        if candidate is None:
+            continue
+        name, slug = candidate
+        if "/" in slug and known_model_route_key(slug) == route_key:
+            return name, slug
+        # A full slug bypasses alias expansion. Keep it if no proxy supplies a spelling for the same model.
+        if "/" in model and proxy_for_literal_slug is None:
+            proxy_for_literal_slug = name
+    return proxy_for_literal_slug, catalog_slug
+
+
+def _recovery_proxy_model(
+    registry: ProxyRegistry, template: str, model: str, catalog_slug: str | None
+) -> tuple[str, str] | None:
+    from forge.backend.responses import available_responses_source
+    from forge.config.loader import load_config
+    from forge.proxy.model_routes import requested_proxy_model_maps
+    from forge.proxy.proxies import ROUTABLE_STATUSES, ProxyNotFoundError, resolve_proxy
+
+    try:
+        entry = resolve_proxy(registry, template)
+    except ProxyNotFoundError:
+        name = template
+        proxy = load_config(template=template).proxy
+    else:
+        if entry.status not in ROUTABLE_STATUSES:
+            return None
+        # An exact ID keeps the retry on the saved configuration inspected here.
+        name = entry.proxy_id
+        proxy = load_config(proxy_id=name).proxy
+    source = available_responses_source(
+        proxy.backend, proxy.preferred_provider, proxy.wire_shape, proxy.get_provider().base_url
+    )
+    if source is None or source.id != "openrouter":
+        return None
+    if catalog_slug is not None:
+        return name, catalog_slug
+    tiers, alternatives = requested_proxy_model_maps(proxy)
+    slug = _mapped_openrouter_slug(model, tiers, alternatives)
+    return (name, slug) if slug is not None else None
 
 
 def _mapped_openrouter_slug(
     model: str, tiers: Mapping[str, str], alternatives: Mapping[str, Mapping[str, str]]
 ) -> str | None:
     serving = sorted(set(proxy_tier_models(model, tiers, alternatives).values()))
+    if "/" in model and model in serving:
+        return model
     if len(serving) > 1:
         raise ValueError(f"This proxy maps {model} to {' and '.join(serving)}. Pass the full slug instead.")
     return serving[0] if serving else None

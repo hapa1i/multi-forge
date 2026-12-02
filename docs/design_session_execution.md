@@ -311,9 +311,13 @@ without that route, such as a Claude alias, resolves through the listener's pre-
 the planner's per-tier rule. Forge refuses a name that those maps resolve to different slugs in different tiers. LiteLLM
 deployment names and direct Codex model IDs pass through literally. A direct route refuses, before session writes or
 curation, a catalog model whose routes prove another provider: a direct Claude route or a non-`openai/` OpenRouter slug.
-The check recognizes Claude's `[1m]` spelling and lets unknown native names pass. Recovery names a template whose
-configured source serves OpenRouter Responses and gives the replacement slug when the supplied provider prefix would be
-forwarded literally. For Claude, the template's pre-ZDR maps must resolve the model to one distinct slug.
+Direct checks and OpenRouter alias expansion share catalog normalization, including surrounding whitespace and Claude's
+`[1m]` spelling. Unknown native names pass. Recovery checks the registry before suggesting a proxy. A routable match
+uses the saved instance configuration and ID. An unclaimed template name uses its template configuration. Ambiguous
+names are skipped. A named proxy must serve OpenRouter Responses. For a Claude alias, its pre-ZDR maps must yield one
+slug for the requested model. An explicit full slug passes through literally. Recovery offers a spelling change only
+when the replacement slug identifies the same catalog model. When recovery can only suggest a generic proxy, it still
+gives the OpenRouter spelling if the catalog supplies one.
 
 The routing journal freezes the session instance and the requested and dispatched slugs for each launch.
 `confirmed.codex.completed_turn` identifies the last proven foreground selection on the bound thread.
