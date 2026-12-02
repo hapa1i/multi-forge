@@ -12,6 +12,7 @@ import yaml
 from click.testing import CliRunner
 
 from forge.cli.main import main
+from forge.config.loader import get_user_template_path, read_shipped_template
 from forge.core.paths import get_forge_home
 from forge.core.telemetry.downstream import read_downstream_records
 from forge.core.usage.ledger import read_usage_events
@@ -328,3 +329,38 @@ def test_claude_aliases_resolve_through_the_bound_listeners_model_maps(start_res
         assert result.exit_code == 0, (result.output, result.exception)
         assert turn() == (opus, opus)
     assert {record["shape"]["model"] for record in upstream.records if "shape" in record} == {opus}
+
+
+def test_direct_recovery_preserves_explicit_model_on_the_wire(start_responses_proxy):
+    serve, upstream = start_responses_proxy
+    runner = CliRunner()
+    model = "anthropic/claude-fable-5.2"
+    template = "openrouter-anthropic"
+    config = yaml.safe_load(read_shipped_template(template))
+    provider = config["proxy"]["openrouter"]
+    provider["model_alternatives"]["opus"]["claude-fable-5-2"] = "anthropic/claude-sonnet-5"
+    provider["allow_non_zdr"] = True
+    path = get_user_template_path(template)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(yaml.safe_dump(config))
+
+    start = ["session", "start", "impl", "--runtime", "codex", "--model", model]
+    with serve("team", template=template):
+        refused = runner.invoke(main, start)
+        assert refused.exit_code == 1, refused.output
+        assert "--proxy team" in refused.output and "Replace" not in refused.output
+        task = ["--resume-from", "planner", "--strategy", "structured", "--task", "Read fixture.txt and reply."]
+        launched = runner.invoke(main, [*start, "--proxy", "team", *task])
+        assert launched.exit_code == 0, (launched.output, launched.exception)
+        assert {r["shape"]["model"] for r in upstream.records if "shape" in r} == {model}
+
+        before = len(upstream.records)
+        resumed = runner.invoke(
+            main,
+            ["session", "resume", "impl", "--task", "FORGE_FOLLOWUP: read the last answer", "--model", " glm-5.2 "],
+        )
+        assert resumed.exit_code == 0, (resumed.output, resumed.exception)
+        assert {r["shape"]["model"] for r in upstream.records[before:] if "shape" in r} == {"z-ai/glm-5.2"}
+        facts = SessionStore(str(Path.cwd()), "impl").read().confirmed.codex
+        assert facts and facts.completed_turn
+        assert facts.completed_turn.requested_model == facts.completed_turn.dispatched_model == "z-ai/glm-5.2"

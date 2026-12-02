@@ -11,7 +11,10 @@ from forge.cli.main import main
 from forge.config.loader import get_user_template_path, read_shipped_template
 from forge.core.ops.codex_session import require_direct_codex_model
 from forge.core.ops.session import ForgeOpError
+from forge.core.runtime.codex_proxy_launch import expand_openrouter_model_arg
 from forge.core.runtime.launch_args import RuntimeLaunchArgs
+from forge.proxy.proxies import ProxyEntry, ProxyRegistry, ProxyRegistryStore
+from forge.proxy.proxy_orchestrator import create_proxy_file
 from forge.session.codex_invoke import _build_codex_proxy_argv, passthrough_model
 
 pytestmark = pytest.mark.regression
@@ -137,6 +140,11 @@ def test_direct_recovery_skips_ambiguous_template(later_template_serves):
     route = "openrouter-anthropic" if later_template_serves else "<id-or-template>"
     with pytest.raises(ForgeOpError, match=f"Add --proxy {route}"):
         require_direct_codex_model(RuntimeLaunchArgs(codex_model="fable"))
+    # A full slug selects one of the two targets explicitly.
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="anthropic/claude-fable-5.2"))
+    assert "Add --proxy codex-responses-openrouter." in str(error.value)
+    assert "Replace" not in str(error.value)
 
 
 def test_direct_recovery_skips_unrelated_template_with_invalid_yaml():
@@ -145,6 +153,78 @@ def test_direct_recovery_skips_unrelated_template_with_invalid_yaml():
     first.write_text("proxy: [\n")
     with pytest.raises(ForgeOpError, match="Add --proxy openrouter-anthropic"):
         require_direct_codex_model(RuntimeLaunchArgs(codex_model="claude-opus"))
+
+
+@pytest.mark.parametrize("mapped", ["anthropic/claude-sonnet-5", "private/custom-model", "claude-fable-5-2"])
+def test_recovery_preserves_explicit_fable_without_a_matching_openrouter_slug(mapped):
+    template = get_user_template_path("openrouter-anthropic")
+    template.parent.mkdir()
+    config = yaml.safe_load(read_shipped_template("openrouter-anthropic"))
+    config["proxy"]["openrouter"]["model_alternatives"]["opus"]["claude-fable-5-2"] = mapped
+    template.write_text(yaml.safe_dump(config))
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="anthropic/claude-fable-5.2"))
+    message = str(error.value)
+    assert "Add --proxy openrouter-anthropic." in message
+    assert "Replace" not in message
+    with pytest.raises(ForgeOpError, match="Add --proxy <id-or-template>"):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="fable"))
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("-m", " glm-5.2 "), ("--config", 'model=" glm-5.2 "')],
+)
+def test_openrouter_expands_the_padded_catalog_name_recognized_by_direct_recovery(args):
+    with pytest.raises(ForgeOpError, match="Add --proxy openrouter-glm"):
+        require_direct_codex_model(RuntimeLaunchArgs(passthrough=args))
+    assert passthrough_model(expand_openrouter_model_arg(args, {})) == "z-ai/glm-5.2"
+
+
+def test_recovery_skips_a_template_name_shared_by_two_active_instances():
+    entries = {
+        name: ProxyEntry(name, "openrouter-gemini", f"http://localhost:{port}", port, status="healthy")
+        for name, port in (("gemini-one", 8201), ("gemini-two", 8202))
+    }
+    ProxyRegistryStore().write(ProxyRegistry(proxies=entries))
+    with pytest.raises(ForgeOpError, match=r"Add --proxy openrouter-gemini-flash\."):
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
+
+
+@pytest.mark.parametrize(
+    "name,template,status,expected",
+    [
+        ("openrouter-gemini", "litellm-anthropic", "healthy", "openrouter-gemini-flash"),
+        ("openrouter-gemini", "openrouter-anthropic", "stopped", "openrouter-gemini-flash"),
+        ("openrouter-gemini", "openrouter-anthropic", "healthy", "openrouter-gemini"),
+        ("serving-gemini", "openrouter-gemini", "healthy", "serving-gemini"),
+    ],
+)
+def test_recovery_uses_the_selected_instances_saved_config(name, template, status, expected):
+    url = "http://localhost:8201"
+    create_proxy_file(
+        proxy_id=name, template=template, base_url=url, port=8201, upstream_base_url="http://localhost:9000"
+    )
+    entry = ProxyEntry(name, template, url, 8201, status=status)
+    ProxyRegistryStore().write(ProxyRegistry(proxies={name: entry}))
+    if expected == name:
+        overlay = get_user_template_path("openrouter-gemini")
+        overlay.parent.mkdir()
+        overlay.write_text(read_shipped_template("codex-responses-local"))
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
+    assert f"Add --proxy {expected}." in str(error.value)
+
+
+def test_corrupt_registry_keeps_direct_refusal_and_catalog_slug():
+    registry = ProxyRegistryStore().registry_path
+    registry.parent.mkdir()
+    registry.write_text("{")
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="vertex_ai/gemini-4-carbon"))
+    assert "--proxy <id-or-template>" in str(error.value)
+    assert "For OpenRouter, use 'google/gemini-4-carbon' in your model option." in str(error.value)
+    assert registry.read_text() == "{"
 
 
 @pytest.mark.parametrize(
@@ -172,6 +252,10 @@ def test_direct_recovery_has_no_named_template_when_all_have_changed_backend():
         template.write_text(replacement)
     with pytest.raises(ForgeOpError, match="Add --proxy <id-or-template>"):
         require_direct_codex_model(RuntimeLaunchArgs(codex_model="gemini-carbon"))
+    with pytest.raises(ForgeOpError) as error:
+        require_direct_codex_model(RuntimeLaunchArgs(codex_model="vertex_ai/gemini-4-carbon"))
+    assert "--proxy <id-or-template>" in str(error.value)
+    assert "For OpenRouter, use 'google/gemini-4-carbon' in your model option." in str(error.value)
 
 
 def test_claude_alias_on_an_openrouter_proxy_requests_the_proxy_slug():

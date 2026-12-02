@@ -59,10 +59,11 @@ On start or resume, use Forge `--model <name>`, or pass a native option after `-
 `-- -c 'model="gemini-carbon"'`. Choose one of the Forge and native forms. OpenRouter expands catalog aliases such as
 `gemini-carbon` to `google/gemini-4-carbon` or `claude-opus` to `anthropic/claude-opus-5.5`, and accepts full slugs. For
 LiteLLM, use its deployment name. For direct Codex, use a native model ID. Direct Codex reaches OpenAI only, so Forge
-refuses another provider's catalog model, such as `gemini-carbon` or `claude-opus`, before creating the session. If you
-used a backend-specific model name, follow the suggested proxy and model together. For example, use
-`--proxy openrouter-gemini --model google/gemini-4-carbon` for the LiteLLM name `vertex_ai/gemini-4-carbon`. Omitting
-the model on the first proxy launch selects the proxy default.
+refuses another provider's catalog model, such as `gemini-carbon` or `claude-opus`, before creating the session.
+Recovery can suggest a registered proxy ID or a template. If it shows `<id-or-template>`, choose a proxy that serves
+your model. Use the suggested OpenRouter spelling when choosing an OpenRouter proxy. For example,
+`--proxy openrouter-gemini --model google/gemini-4-carbon` uses the same model as the LiteLLM name
+`vertex_ai/gemini-4-carbon`. Omitting the model on the first proxy launch selects the proxy default.
 
 A bare proxy resume uses the requested model from the last verified, completed user turn, including a model selected in
 the TUI. With no completed turn, Forge uses the initial launch selection. If the listener would map that slug to a

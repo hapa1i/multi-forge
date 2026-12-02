@@ -46,7 +46,7 @@ def test_openrouter_catalog_model_argument(name, slug):
 def test_direct_codex_identifies_another_providers_catalog_model(args, reference, template):
     foreign = launch.foreign_direct_codex_model(args)
     assert foreign is not None
-    assert (foreign.reference, foreign.template) == (reference, template)
+    assert (foreign.reference, foreign.proxy_name) == (reference, template)
 
 
 @pytest.mark.parametrize(

@@ -236,7 +236,7 @@ def require_direct_codex_model(launch_args: RuntimeLaunchArgs, *, resuming: str 
     foreign = foreign_direct_codex_model(launch_args.runtime_argv("codex"))
     if foreign is None:
         return
-    route = f"--proxy {foreign.template}" if foreign.template else "--proxy <id-or-template> for a proxy serving it"
+    route = f"--proxy {foreign.proxy_name}" if foreign.proxy_name else "--proxy <id-or-template> for a proxy serving it"
     if resuming is None:
         position = " before '--'" if launch_args.passthrough else ""
         fix = f"Add {route}{position}."
@@ -246,7 +246,10 @@ def require_direct_codex_model(launch_args: RuntimeLaunchArgs, *, resuming: str 
             f"Start a new session with {route}."
         )
     if "/" in foreign.model and foreign.proxy_slug and foreign.proxy_slug != foreign.model:
-        fix += f" Replace {foreign.model!r} with {foreign.proxy_slug!r} in your model option."
+        if foreign.proxy_name:
+            fix += f" Replace {foreign.model!r} with {foreign.proxy_slug!r} in your model option."
+        else:
+            fix += f" For OpenRouter, use {foreign.proxy_slug!r} in your model option."
     raise ForgeOpError(
         f"{foreign.model} resolves to {foreign.reference}, but a direct Codex session reaches OpenAI only. {fix}"
     )
