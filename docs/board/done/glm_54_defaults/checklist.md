@@ -1,6 +1,7 @@
 # GLM 5.4 defaults
 
-Verified on `codex/glm-5-4-defaults`. Pending merge and board closeout.
+[PR #320](https://github.com/hapa1i/multi-forge/pull/320) merged into `main` as `882baef5` on December 2, 2026. All
+seven GitHub checks passed, including the Python 3.11 and 3.13 test lanes.
 
 - [x] Catalog tests cover the canonical ID, dashed alias, OpenRouter slug, context and output limits, image input and
   supported reasoning efforts. The focused catalog, config, proxy, review and regression run passed 817 tests.

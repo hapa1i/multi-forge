@@ -2,13 +2,26 @@
 
 Completed-work record for Forge implementation sessions.
 
-Older entries are retained verbatim in [2026-08-23 through 2026-08-24](archive/change_log_2026-08-23_to_2026-08-24.md),
+Older entries are retained verbatim in [2026-09-01 through 2026-09-02](archive/change_log_2026-09-01_to_2026-09-02.md),
+[2026-08-23 through 2026-08-24](archive/change_log_2026-08-23_to_2026-08-24.md),
 [2026-08-22](archive/change_log_2026-08-22.md), [2026-08-21](archive/change_log_2026-08-21.md),
 [2026-08-20](archive/change_log_2026-08-20.md), [2026-08-19](archive/change_log_2026-08-19.md),
 [2026-08-18](archive/change_log_2026-08-18.md),
 [2026-08-15 through 2026-08-17](archive/change_log_2026-08-15_to_2026-08-17.md),
 [2026-08-05 through 2026-08-14](archive/change_log_2026-08-05_to_2026-08-14.md), and
 [through 2026-08-04](archive/change_log_through_2026-08-04.md).
+
+## 2026-12-02
+
+### Adopt GLM 5.4 for flagship GLM tiers and workflows
+
+New `openrouter-glm` proxies use GLM 5.4 for Sonnet and Opus, and the GLM workflow worker also selects 5.4. GLM 5.3
+remains selectable by name. [PR #320](https://github.com/hapa1i/multi-forge/pull/320) ·
+[Saved proxy upgrade guide](../end-user/model_selection.md#glm-54)
+
+A live Opus request reached GLM 5.4 with zero data retention required. A clean wheel verified fresh proxy defaults and
+loaded a saved 5.3 configuration byte-for-byte. The 817 focused tests and both Python CI lanes passed.
+[Completed checklist](done/glm_54_defaults/checklist.md)
 
 ## 2026-11-28
 
@@ -968,54 +981,3 @@ pre-commit, and all five PR checks passed. PR #253 merged as `aedda8d7`; the
 wheel/sdist build, and installed-wheel checks passed. [PR #254](https://github.com/hapa1i/multi-forge/pull/254) merged
 as `2c1294d6` with all five GitHub checks passing; its tree matches the verified branch head `b7a4f97d`. The
 [completed card](done/gpt_astra_defaults/checklist.md) records the commands and review-fix evidence.
-
-## 2026-09-02
-
-### Refresh the Day 1 walkthrough for v1.0.0
-
-**Goal/outcome**: Replace the stale, QA-heavy walkthrough with a bounded and evidence-backed introduction to managed
-sessions, continuity, routing, telemetry, and safe cleanup.
-
-**Key changes**:
-
-- Rebuilt the provider-neutral default journey around one direct managed Claude parent, one structured fresh-context
-  continuation, explicit route intent/commit evidence, policy and telemetry orientation, and deterministic incognito;
-  reduced it to seven human checkpoints and two paid operations.
-- Added validated `--from` resume, package-bound reports and protected-path snapshots, plus optional Codex and sidecar
-  chapters whose readiness, auth ingress, costs, and cleanup remain separate from the default verdict.
-- Hardened the marked sandbox around isolated Forge/Claude/Codex state, explicit native-Claude settings exclusion,
-  strict installation/trust registry handling, fail-closed reset, and repeatable ownership-aware cleanup.
-- Synchronized the installation design, developer test contract, and Day 1 session, transfer, model-selection, skill,
-  and manual-testing guidance.
-
-**Verification**: 10,025 unit tests with 117 deselected; 1,104 regressions; 36 targeted lifecycle, sidecar, Codex, and
-exact-wheel integration tests; build, clean-wheel runtime, pre-commit, link, size, and diff gates. The human default run
-passed all 124 selected assertions with seven checkpoints and two paid operations; the maintainer accepted its recorded
-package identity plus the corrected exact-wheel cleanup owner as composite final evidence. PR #249 merged as `fc015113`
-with all five GitHub checks passing.
-
-## 2026-09-01
-
-### Refresh release QA for v1.0.0
-
-**Goal/outcome**: Make release QA a bounded, exact-artifact gate with explicit automated and human ownership across
-Claude- and Codex-runtime features.
-
-**Key changes**:
-
-- Replaced checkout-backed evidence with one prebuilt wheel installed in isolation, a byte-matched packaged QA driver,
-  repository-pinned runtime identities, final drift probes, deterministic selection/budget metrics, and a separately
-  classified non-blocking latest-client lane.
-- Reduced the default run to 163 clean-wheel/human steps and mapped exhaustive contracts to automated owners while
-  adding release seams for model routing, Codex sessions, adoption/repair, rewind, consumer lanes, backend lifecycle,
-  provider trace, and both policy content sources.
-- Closed clean-install defects surfaced by repeated RC runs, including venv hook launch resolution, missing-runtime
-  errors, durable route reporting, non-mutating delete previews, container zombie classification, standalone Claude
-  skill discovery, and multi-file policy enforcement.
-
-**Verification**: The exact prebuilt wheel passed all 552 selected assertions with zero failures or skips under Claude
-2.1.245 and Codex 0.149.1. The named integration owners passed 106 Docker tests plus one real host Codex 0.149.1 session
-test; a non-blocking latest lifecycle passed with Claude 2.1.252 and Codex 0.152.0. Unit, regression, pre-commit, build,
-clean-wheel runtime, exact-wheel lifecycle, link, size, and diff gates pass. The RC checklist records the maintainer's
-explicit one-run paid-operation exception and two accepted manual-coverage limitations. PR #247 merged as `35dd157d`
-with all five GitHub checks passing.
