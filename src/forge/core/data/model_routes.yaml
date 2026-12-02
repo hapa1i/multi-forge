@@ -1959,6 +1959,48 @@ models:
         source_id: openrouter
         template: openrouter-qwen
         model_ref: z-ai/glm-5.3
+  glm-5.4:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: z-ai/glm-5.4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: z-ai/glm-5.4
   glm-5.3-flash:
     routes:
       - kind: proxy

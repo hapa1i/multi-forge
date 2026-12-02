@@ -1,7 +1,7 @@
 # Template: openrouter-glm
 # GLM / Z.ai models via OpenRouter (direct, no LiteLLM)
 #
-# Haiku uses GLM 4.7 Flash. Sonnet/opus use GLM 5.3.
+# Haiku uses GLM 4.7 Flash. Sonnet/opus use GLM 5.4.
 # Requires OPENROUTER_API_KEY in .env (or environment).
 
 proxy:
@@ -14,16 +14,18 @@ proxy:
     allow_non_zdr: false
     tiers:
       haiku: z-ai/glm-4.7-flash
-      sonnet: z-ai/glm-5.3
-      opus: z-ai/glm-5.3
+      sonnet: z-ai/glm-5.4
+      opus: z-ai/glm-5.4
     model_alternatives:
       haiku:
         glm-5.3-flash: z-ai/glm-5.3-flash
         glm-5.3-flashx: z-ai/glm-5.3-flashx
       sonnet:
+        glm-5.3: z-ai/glm-5.3
         glm-5.3-flash: z-ai/glm-5.3-flash
         glm-5.3-flashx: z-ai/glm-5.3-flashx
       opus:
+        glm-5.3: z-ai/glm-5.3
         glm-5.3-flash: z-ai/glm-5.3-flash
         glm-5.3-flashx: z-ai/glm-5.3-flashx
     tier_overrides:

@@ -226,6 +226,7 @@ def _build_available_models() -> dict[str, ModelSpec]:
         ("minimax-m3.1-flash", "minimax", "Efficient multimodal agentic coding review"),
         ("qwen3.8-flash", "qwen", "Efficient multimodal review with large context"),
         ("qwen3.8-max-0902", "qwen", "Explicit Qwen3.8 Max September snapshot"),
+        ("glm-5.3", "glm", "Explicit prior GLM 5.3 review"),
         ("glm-5.3-flash", "glm", "Efficient multimodal coding review"),
         ("glm-5.3-flashx", "glm", "Fast multimodal coding review"),
         ("claude-opus-5", "anthropic", "Explicit prior Claude Opus 5 direct worker"),

@@ -213,6 +213,7 @@ class TestResolveModelWithAlternatives:
                 "deepseek-v4-pro-0813",
                 "deepseek/deepseek-v4-pro-0813",
             ),
+            ("openrouter-glm", "glm-5.3", "z-ai/glm-5.3"),
             ("openrouter-glm", "glm-5.3-flash", "z-ai/glm-5.3-flash"),
             ("openrouter-glm", "glm-5.3-flashx", "z-ai/glm-5.3-flashx"),
             ("openrouter-kimi", "kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro"),

@@ -63,8 +63,8 @@ defaults:
     opus: qwen3.8-max
   glm:
     haiku: glm-4.7-flash
-    sonnet: glm-5.3
-    opus: glm-5.3
+    sonnet: glm-5.4
+    opus: glm-5.4
   kimi:
     haiku: gemma-4-31b-it
     sonnet: kimi-k3
@@ -2444,6 +2444,29 @@ models:
     default_reasoning_effort: max
     tags: [agentic, code-gen]
 
+  glm-5.4:
+    friendly_name: GLM 5.4
+    context_window_tokens: 1048576
+    # Z.ai specifies 128K output. Some OpenRouter endpoints advertise higher limits.
+    max_output_tokens: 131072
+    max_thinking_tokens: null
+    supports_thinking: true
+    supports_images: true
+    temperature_constraint: range
+    temperature:
+      min: 0.0
+      default: 1.0
+      max: 2.0
+    supports_top_p: true
+    default_timeout_seconds: 180
+    prompt_caching:
+      supports: true
+      mechanism: auto
+    native_thinking_param: reasoning_effort
+    litellm_reasoning_efforts: [low, high, max]
+    default_reasoning_effort: max
+    tags: [agentic, code-gen, vision]
+
   # Use Z.ai's documented 1M/128K envelope rather than provider-specific extensions.
   glm-5.3-flash:
     friendly_name: GLM 5.3 Flash
@@ -2786,12 +2809,14 @@ aliases:
   z-ai/glm-5.1: glm-5.1
   z-ai/glm-5.2: glm-5.2
   z-ai/glm-5.3: glm-5.3
+  z-ai/glm-5.4: glm-5.4
   z-ai/glm-5.3-flash: glm-5.3-flash
   z-ai/glm-5.3-flashx: glm-5.3-flashx
   glm-4-7-flash: glm-4.7-flash
   glm-5-1: glm-5.1
   glm-5-2: glm-5.2
   glm-5-3: glm-5.3
+  glm-5-4: glm-5.4
   glm-5-3-flash: glm-5.3-flash
   glm-5-3-flashx: glm-5.3-flashx
   google/gemma-4-31b-it: gemma-4-31b-it
