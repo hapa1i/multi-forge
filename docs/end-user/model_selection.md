@@ -396,8 +396,15 @@ accepts images. Forge uses Z.ai's documented 1M-token context and 128K output li
 [Z.ai model guide](https://docs.z.ai/guides/llm/glm-5.4) ·
 [OpenRouter model listing](https://openrouter.ai/z-ai/glm-5.4)
 
-To adopt 5.4 on a saved GLM proxy, edit its Sonnet and Opus tier mappings to `z-ai/glm-5.4` and restart the proxy.
-Recreating it from the template also installs the `glm-5.3` alternative for those tiers.
+New proxies created from the built-in `openrouter-glm` template include the 5.3 alternatives. To upgrade an existing
+proxy in place, stop it before editing its saved configuration.
+
+1. Set `tiers.sonnet` and `tiers.opus` to `z-ai/glm-5.4`.
+2. Add `glm-5.3: z-ai/glm-5.3` under both `model_alternatives.sonnet` and `model_alternatives.opus` so sessions pinned
+   to 5.3 can resume on either tier. Keep any existing alternatives.
+3. If `tier_overrides.opus.reasoning_effort` is `xhigh` from an older GLM proxy, change it to `max`.
+
+Run `forge proxy validate <proxy_id>` before restarting the proxy.
 [Saved proxy upgrade procedure](proxy.md#updating-saved-proxy-and-backend-configurations)
 
 #### Gemini 4 Neon and Hydrogen

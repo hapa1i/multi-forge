@@ -12,7 +12,11 @@ import yaml
 from click.testing import CliRunner
 
 from forge.cli.main import main
-from forge.config.loader import get_user_template_path, read_shipped_template
+from forge.config.loader import (
+    get_proxy_file_path,
+    get_user_template_path,
+    read_shipped_template,
+)
 from forge.core.paths import get_forge_home
 from forge.core.telemetry.downstream import read_downstream_records
 from forge.core.usage.ledger import read_usage_events
@@ -364,3 +368,36 @@ def test_direct_recovery_preserves_explicit_model_on_the_wire(start_responses_pr
         facts = SessionStore(str(Path.cwd()), "impl").read().confirmed.codex
         assert facts and facts.completed_turn
         assert facts.completed_turn.requested_model == facts.completed_turn.dispatched_model == "z-ai/glm-5.2"
+
+
+def test_fable_retry_skips_a_remapped_dead_or_replaced_listener(start_responses_proxy):
+    serve, upstream = start_responses_proxy
+    runner = CliRunner()
+    fable = "anthropic/claude-fable-5.2"
+    start = ["session", "start", "impl", "--runtime", "codex", "--model", "fable"]
+
+    def check_recovery():
+        refused = runner.invoke(main, start)
+        assert refused.exit_code == 1, refused.output
+        assert "Add --proxy openrouter-anthropic." in refused.output
+        assert not upstream.records
+
+    settings = {
+        "allow_non_zdr": True,
+        "model_alternatives": {"opus": {"claude-fable-5-2": "anthropic/claude-sonnet-5"}},
+    }
+    with serve("team", settings=settings):
+        path = get_proxy_file_path("team")
+        saved = yaml.safe_load(path.read_text())
+        saved["model_alternatives"]["opus"]["claude-fable-5-2"] = fable
+        path.write_text(yaml.safe_dump(saved))
+
+        check_recovery()
+
+    check_recovery()  # The registry still lists team after its process exits.
+    with serve("openrouter-anthropic", template="openrouter-anthropic", settings={"allow_non_zdr": True}):
+        check_recovery()  # This listener serves Fable at team's old address under a different ID.
+        task = ["--resume-from", "planner", "--strategy", "structured", "--task", "Read fixture.txt and reply."]
+        launched = runner.invoke(main, [*start, "--proxy", "openrouter-anthropic", *task])
+        assert launched.exit_code == 0, (launched.output, launched.exception)
+        assert {r["shape"]["model"] for r in upstream.records if "shape" in r} == {fable}

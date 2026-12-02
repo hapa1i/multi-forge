@@ -339,11 +339,16 @@ def _openrouter_recovery_route(
     """Find a proxy for this model without starting one during a direct-session refusal."""
     from forge.backend.sources import OPENROUTER_TEMPLATE_NAMES
     from forge.proxy.proxies import AmbiguousProxyError, ProxyRegistryStore
+    from forge.proxy.proxy_orchestrator import (
+        ProxyIdentityMismatchError,
+        ProxyNotResponsesCapableError,
+        ProxyUnreachableError,
+    )
 
     catalog_slug = catalog_routes[0].model_ref if catalog_routes else None
     try:
         registry = ProxyRegistryStore().read()
-    except (StateCorruptedError, StateUnreadableError, OSError) as exc:
+    except (StateCorruptedError, StateUnreadableError, OSError, UnicodeDecodeError) as exc:
         logger.debug("Cannot name a recovery proxy without its registry: %s", exc)
         return None, catalog_slug
 
@@ -352,7 +357,17 @@ def _openrouter_recovery_route(
     for template in dict.fromkeys((*preferred, *OPENROUTER_TEMPLATE_NAMES)):
         try:
             candidate = _recovery_proxy_model(registry, template, model, catalog_slug)
-        except (AmbiguousProxyError, StateCorruptedError, OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        except (
+            AmbiguousProxyError,
+            ProxyIdentityMismatchError,
+            ProxyNotResponsesCapableError,
+            ProxyUnreachableError,
+            StateCorruptedError,
+            OSError,
+            TypeError,
+            ValueError,
+            yaml.YAMLError,
+        ) as exc:
             logger.debug("Skipping recovery proxy %s (%s)", template, type(exc).__name__)
             continue
         if candidate is None:
@@ -373,27 +388,33 @@ def _recovery_proxy_model(
     from forge.config.loader import load_config
     from forge.proxy.model_routes import requested_proxy_model_maps
     from forge.proxy.proxies import ROUTABLE_STATUSES, ProxyNotFoundError, resolve_proxy
+    from forge.proxy.proxy_orchestrator import read_responses_listener
 
     try:
         entry = resolve_proxy(registry, template)
     except ProxyNotFoundError:
-        name = template
         proxy = load_config(template=template).proxy
+        source = available_responses_source(
+            proxy.backend, proxy.preferred_provider, proxy.wire_shape, proxy.get_provider().base_url
+        )
+        if source is None or source.id != "openrouter":
+            return None
+        name = template
+        tiers, alternatives = requested_proxy_model_maps(proxy)
     else:
         if entry.status not in ROUTABLE_STATUSES:
             return None
-        # An exact ID keeps the retry on the saved configuration inspected here.
+        # A retry by ID uses the running listener even if proxy.yaml has been edited since startup.
         name = entry.proxy_id
-        proxy = load_config(proxy_id=name).proxy
-    source = available_responses_source(
-        proxy.backend, proxy.preferred_provider, proxy.wire_shape, proxy.get_provider().base_url
-    )
-    if source is None or source.id != "openrouter":
-        return None
-    if catalog_slug is not None:
-        return name, catalog_slug
-    tiers, alternatives = requested_proxy_model_maps(proxy)
-    slug = _mapped_openrouter_slug(model, tiers, alternatives)
+        ProxyIntent(template=entry.template, base_url=entry.base_url, proxy_id=name)
+        listener = read_responses_listener(
+            entry.base_url, expected_proxy_id=name, expected_template=entry.template, timeout_s=0.5
+        )
+        if listener.provider != "openrouter":
+            return None
+        tiers = listener.policy.get("requested_tier_mappings", {})
+        alternatives = listener.policy.get("requested_model_alternatives", {})
+    slug = catalog_slug or _mapped_openrouter_slug(model, tiers, alternatives)
     return (name, slug) if slug is not None else None
 
 

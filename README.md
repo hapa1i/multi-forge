@@ -1,7 +1,7 @@
 # Multi-Forge
 
 <p align="left">
-  <img src="assets/logo.jpg" alt="Dusk" width=240">
+  <img src="assets/logo.jpg" alt="Dusk" width="240">
 </p>
 
 [![PyPI](https://img.shields.io/pypi/v/multi-forge)](https://pypi.org/project/multi-forge/)
@@ -34,9 +34,10 @@ forge session fork planner -n executor -w --supervise --supervisor-runtime codex
 
 Claude Code talks to Anthropic and tracks conversations. Forge adds an operational layer on top:
 
-- **Cross-Vendor Supervision** -- Bind the plan supervisor or memory writer to a different consumer lane, or select a
-  different runtime per review worker. The policy can evaluate every Write/Edit against the approved plan with a
-  read-only `codex exec`; exact repeats may reuse its short-lived verdict cache.
+- **Cross-Vendor Supervision** -- Bind the plan supervisor or memory writer to a different consumer lane (the
+  `(runtime, backend, model)` it runs on), or select a different runtime per review worker. The policy can evaluate
+  every Write/Edit against the approved plan with a read-only `codex exec`; exact repeats may reuse its short-lived
+  verdict cache.
 - **Two Runtimes, One Session Graph** -- Claude sessions fork and resume; Codex sessions resume, and new Codex branches
   use `forge session start --runtime codex --resume-from <parent>` to carry curated context across the boundary.
   `forge session adopt` binds a conversation you started outside Forge.
@@ -51,18 +52,19 @@ Claude Code talks to Anthropic and tracks conversations. Forge adds an operation
 
 ### Why launch through Forge?
 
-Running `claude` directly bypasses session tracking. When you launch through Forge (`forge session start`), you get:
+Running `claude` directly bypasses Forge's session tracking. When you launch through Forge (`forge session start`), you
+get:
 
-| Feature                | `claude` directly | `forge session start`                             |
-| ---------------------- | ----------------- | ------------------------------------------------- |
-| Session tracking       | No                | Yes -- named sessions, artifacts, transcripts     |
-| Session resume         | No                | Yes -- editable handoff to fresh context          |
-| Status line            | No                | Yes -- proxy, session, policy info                |
-| Hook-driven artifacts  | No                | Yes -- plan snapshots, transcript capture         |
-| Policy enforcement     | No                | Yes -- TDD, coding standards, supervisor          |
-| Search across sessions | No                | Yes -- `forge search` indexes transcripts         |
-| Project memory         | No                | Yes -- opt-in; passported docs curated after exit |
-| Adopt an existing chat | n/a               | Yes -- `forge session adopt <conversation-id>`    |
+| Feature                | With `forge session start`                 |
+| ---------------------- | ------------------------------------------ |
+| Session tracking       | Named sessions, artifacts, transcripts     |
+| Session resume         | Editable handoff to fresh context          |
+| Status line            | Proxy, session, policy info                |
+| Hook-driven artifacts  | Plan snapshots, transcript capture         |
+| Policy enforcement     | TDD, coding standards, supervisor          |
+| Search across sessions | `forge search` indexes transcripts         |
+| Project memory         | Opt-in; passported docs curated after exit |
+| Adopt an existing chat | `forge session adopt <conversation-id>`    |
 
 Already deep into a bare `claude` or `codex` conversation? `forge session adopt` binds it to a managed session instead
 of making you start over -- run it from the directory the conversation was launched in.
@@ -137,14 +139,14 @@ forge auth login -c openrouter                        # store OPENROUTER_API_KEY
 forge session start --proxy openrouter-anthropic
 ```
 
-These PyPI installs resolve compatible dependency versions. For a constrained installation from reviewed source or a
-release wheel, see [dependency security](docs/developer/dependency_security.md).
+These PyPI installs resolve compatible dependency versions, which can be newer than the reviewed pins. For a constrained
+installation from reviewed source or a release wheel, see [dependency security](docs/developer/dependency_security.md).
 
 Developing on Forge itself? See [CONTRIBUTING.md](CONTRIBUTING.md) for the editable install.
 
 Once running, try `/smoke-test` (Claude) or `$smoke-test` (Codex) for a read-only health check. `/walkthrough` teaches
-the direct managed-session, model-route, policy, telemetry, and structured-resume loop in a sandboxed repository; add
-`--codex` or `--sidecar` only for those optional chapters. See the
+the Day 1 loop in a sandboxed repository: a direct managed session, a model route, policy, telemetry, and a structured
+resume. Add `--codex` or `--sidecar` only for the optional Codex or Docker sidecar chapter. See the
 [manual-testing guide](docs/end-user/manual_testing.md).
 
 ## Plan, Execute, Review
@@ -161,8 +163,9 @@ forge session start planner --proxy openrouter-openai
 #    the approved plan through read-only Codex (exact repeats may reuse its cache).
 forge runtime preflight codex                 # cache the readiness the lane reads
 forge session fork planner -n executor -w --supervise --supervisor-runtime codex --no-launch
-forge policy supervisor reload -s executor    # REQUIRED: codex has no --resume, so the
-                                              # approved plan must reach it in-band
+forge policy supervisor reload -s executor    # REQUIRED: Codex cannot resume the Claude
+                                              # planning session, so the approved plan
+                                              # must reach it in-band
 cd ../multi-forge-executor                    # worktrees land at ../<repo-name>-<session-name>
 forge session resume executor
 
@@ -178,9 +181,9 @@ git push origin feature-branch
 
 Two prerequisites keep the Codex lane enforcing instead of failing open with a warning:
 
-- **The plan reload is mandatory.** Codex has no `--resume`, so it cannot read the planning conversation. With no plan
-  in-band, Forge fails the check open *without spawning Codex* -- it warns, it does not block. Use
-  `forge policy supervisor reload`, or `%policy supervisor reload` from inside the session.
+- **The plan reload is mandatory.** Codex cannot resume the Claude planning session, so it cannot read the plan from
+  that conversation. With no plan in-band, Forge fails the check open *without spawning Codex* -- it warns, it does not
+  block. Use `forge policy supervisor reload`, or `%policy supervisor reload` from inside the session.
 - **Preflight is cached, never probed during a check.** `codex doctor` is slow, but it is the probe that discovers
   stored ChatGPT-login auth. The policy hook therefore reads the full result cached by `forge runtime preflight codex`
   instead of rerunning it. A cold or stale cache fails open and prints a refresh hint.
@@ -212,11 +215,13 @@ forge proxy set openrouter-openai costs.on_cap_hit=reject   # or 'warn' for a he
 ```
 
 Caps take effect when the proxy next starts, and are enforced *after* each completed request -- one request can cross a
-cap and finish before the next is refused. `forge session start --subprocess-proxy <id>` keeps the interactive session
-on direct Anthropic routing while supervisor, panel, and memory-writer subprocesses run metered through a proxy (it is
-mutually exclusive with `--proxy`). Direct routing does not by itself guarantee subscription billing: the default
-`interactive_anthropic_api_key=inherit` passes a resolvable API key. To force the interactive process to use its Claude
-login, run `forge config set interactive_anthropic_api_key=omit`; see
+cap and finish before the next is refused.
+
+`forge session start --subprocess-proxy <id>` keeps the interactive session on direct Anthropic routing while
+supervisor, panel, and memory-writer subprocesses run metered through a proxy (it is mutually exclusive with `--proxy`).
+Direct routing does not by itself guarantee subscription billing: the default `interactive_anthropic_api_key=inherit`
+passes a resolvable API key. To force the interactive process to use its Claude login, run
+`forge config set interactive_anthropic_api_key=omit`; see
 [authentication.md](docs/end-user/authentication.md#keeping-a-key-out-of-interactive-sessions-interactive_anthropic_api_key).
 
 A Forge proxy can also be an audit chokepoint. The default wire shape translates Anthropic to OpenAI and **drops
@@ -270,7 +275,7 @@ Run `forge <command> --help` for details on any command.
 
 | Audience            | Location                                             | Contents                                              |
 | ------------------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| **Users**           | [docs/end-user/](docs/end-user/)                     | 13 guides -- start with the Day 1 workflow            |
+| **Users**           | [docs/end-user/](docs/end-user/)                     | 15 guides -- start with the Day 1 workflow            |
 | **Developers**      | [docs/developer/](docs/developer/)                   | Setup, coding standards, testing guidelines           |
 | **Architecture**    | [docs/design.md](docs/design.md)                     | Core system narrative, data flow, invariants          |
 | **Workflow design** | [docs/design_workflows.md](docs/design_workflows.md) | Policy, skills, workflow runners, memory architecture |
