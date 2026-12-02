@@ -14,4 +14,7 @@
 - [x] The full unit and regression suites passed (12,218 and 2,838 tests). The 51 managed Codex, reporting and
   OpenRouter Responses integration cases passed, including a retry that sent `anthropic/claude-fable-5.2` after the
   original listener was replaced.
-- [ ] Record closeout after merge.
+- [x] Verified that merge `4efb5840` matches the final PR tree at `fd1a0804` and reran all 37 Codex model override
+  regression cases on `main`. Both Python lanes, test selection, pre-commit and both CodeQL analyses passed on the PR
+  head. GitHub's separate CodeQL summary was queued at closeout.
+  [PR #321](https://github.com/hapa1i/multi-forge/pull/321)

@@ -13,6 +13,18 @@ Older entries are retained verbatim in [2026-09-01 through 2026-09-02](archive/c
 
 ## 2026-12-02
 
+### Preserve model selection during proxy recovery
+
+- Codex checks the running listener's identity and model mappings before recommending a proxy ID. It skips dead or
+  replaced listeners and gives the generic proxy hint if the registry contains invalid UTF-8.
+- The GLM 5.4 upgrade guide covers retaining 5.3 session pins on Sonnet and Opus and changing legacy Opus effort from
+  `xhigh` to `max`. [Saved proxy upgrade guide](../end-user/model_selection.md#glm-54)
+
+The loopback retry sent Fable after a listener replacement. Both historical GLM proxy configurations validated after
+migration and the planner selected 5.3 and 5.4 on both flagship tiers. Merged as `4efb5840`.
+[PR #321](https://github.com/hapa1i/multi-forge/pull/321) ·
+[Completed checklist](done/proxy_model_recovery/checklist.md)
+
 ### Adopt GLM 5.4 for flagship GLM tiers and workflows
 
 New `openrouter-glm` proxies use GLM 5.4 for Sonnet and Opus, and the GLM workflow worker also selects 5.4. GLM 5.3
