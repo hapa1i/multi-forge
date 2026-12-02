@@ -279,6 +279,7 @@ _EXPECTED_WORKFLOW_ROUTES.update(
         "deepseek-v4-pro-0813": _EXPECTED_WORKFLOW_ROUTES["deepseek-v4-pro"],
         "qwen3.8-flash": _EXPECTED_WORKFLOW_ROUTES["qwen3.8-max"],
         "qwen3.8-max-0902": _EXPECTED_WORKFLOW_ROUTES["qwen3.8-max"],
+        "glm-5.4": _EXPECTED_WORKFLOW_ROUTES["glm-5.3"],
         "glm-5.3-flash": _EXPECTED_WORKFLOW_ROUTES["glm-5.3"],
         "glm-5.3-flashx": _EXPECTED_WORKFLOW_ROUTES["glm-5.3"],
     }

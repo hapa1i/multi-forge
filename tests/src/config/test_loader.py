@@ -1197,7 +1197,7 @@ class TestTemplateResolution:
             ),
             "openrouter-qwen": ("qwen/qwen3.8-27b", "qwen/qwen3.8-27b", "qwen/qwen3.8-max"),
             "openrouter-kimi": ("google/gemma-4-31b-it", "moonshotai/kimi-k3", "moonshotai/kimi-k3"),
-            "openrouter-glm": ("z-ai/glm-4.7-flash", "z-ai/glm-5.3", "z-ai/glm-5.3"),
+            "openrouter-glm": ("z-ai/glm-4.7-flash", "z-ai/glm-5.4", "z-ai/glm-5.4"),
             "openrouter-minimax": ("google/gemma-4-31b-it", "minimax/minimax-m3", "minimax/minimax-m3"),
         }
 

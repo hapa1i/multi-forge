@@ -383,11 +383,22 @@ New proxies created from the current built-in templates use these defaults:
 | `anthropic-passthrough`                             | Sonnet 5.5 / Opus 5.5 (informational; client selects model) |
 | `openrouter-kimi`                                   | sonnet/opus -> Kimi K3                                      |
 | `openrouter-qwen`                                   | haiku/sonnet -> Qwen3.8 27B, opus -> Qwen3.8 Max            |
-| `openrouter-glm`                                    | sonnet/opus -> GLM 5.3                                      |
+| `openrouter-glm`                                    | haiku -> GLM 4.7 Flash, sonnet/opus -> GLM 5.4              |
 | `openrouter-gemini-flash`                           | all tiers -> Gemini 4 Hydrogen                              |
 | `openrouter-gemini`                                 | haiku -> Gemini 4 Hydrogen, sonnet/opus -> Gemini 4 Neon    |
 | `litellm-gemini`, `litellm-gemini-local`            | haiku -> Gemini 4 Hydrogen, sonnet/opus -> Gemini 4 Neon    |
 | `litellm-gemini-flash-local`                        | all tiers -> Gemini 4 Hydrogen                              |
+
+#### GLM 5.4
+
+The `openrouter-glm` template selects `z-ai/glm-5.4` at `high` reasoning effort on Sonnet and `max` on Opus. GLM 5.4
+accepts images. Forge uses Z.ai's documented 1M-token context and 128K output limit.
+[Z.ai model guide](https://docs.z.ai/guides/llm/glm-5.4) ·
+[OpenRouter model listing](https://openrouter.ai/z-ai/glm-5.4)
+
+To adopt 5.4 on a saved GLM proxy, edit its Sonnet and Opus tier mappings to `z-ai/glm-5.4` and restart the proxy.
+Recreating it from the template also installs the `glm-5.3` alternative for those tiers.
+[Saved proxy upgrade procedure](proxy.md#updating-saved-proxy-and-backend-configurations)
 
 #### Gemini 4 Neon and Hydrogen
 
@@ -646,7 +657,7 @@ The existing OpenRouter family templates also expose these explicit alternatives
 | `openrouter-kimi`     | `kimi-k3.1-pro`                                                           |
 | `openrouter-minimax`  | `minimax-m3.1-flash`                                                      |
 | `openrouter-qwen`     | `qwen3.8-flash`, `qwen3.8-max-0902`                                       |
-| `openrouter-glm`      | `glm-5.3-flash`, `glm-5.3-flashx`                                         |
+| `openrouter-glm`      | `glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`                              |
 
 The dated Qwen Max entry preserves the explicit snapshot identity; `qwen3.8-max` remains separately selectable.
 

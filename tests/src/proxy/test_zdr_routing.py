@@ -87,7 +87,7 @@ def test_zdr_survives_call_metadata_and_reasoning_translation(
     defaults = factory.get_default_hyperparams_for_tier(
         provider="openrouter",
         tier="opus",
-        model_name="z-ai/glm-5.3",
+        model_name="z-ai/glm-5.4",
     )
     call_time = ModelHyperparameters(
         reasoning_effort="max",
@@ -101,7 +101,7 @@ def test_zdr_survives_call_metadata_and_reasoning_translation(
 
     merged = merge_hyperparams(defaults, call_time)
     kwargs = build_chat_completion_kwargs(
-        "z-ai/glm-5.3",
+        "z-ai/glm-5.4",
         [Message(role="user", content="Reply with OK.")],
         None,
         merged,

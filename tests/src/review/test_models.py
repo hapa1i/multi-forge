@@ -160,6 +160,7 @@ class TestDefaultModels:
             ("deepseek-v4-pro-0813", "deepseek"),
             ("qwen3.8-flash", "qwen"),
             ("qwen3.8-max-0902", "qwen"),
+            ("glm-5.3", "glm"),
             ("glm-5.3-flash", "glm"),
             ("glm-5.3-flashx", "glm"),
             ("claude-opus-5", "anthropic"),
@@ -378,7 +379,7 @@ _OSS_FAMILIES = {
     "deepseek": ("openrouter-deepseek", DEEPSEEK_DEFAULT, "deepseek/deepseek-v4-pro"),
     "minimax": ("openrouter-minimax", MINIMAX_DEFAULT, "minimax/minimax-m3"),
     "qwen": ("openrouter-qwen", QWEN_DEFAULT, "qwen/qwen3.8-max"),
-    "glm": ("openrouter-glm", GLM_DEFAULT, "z-ai/glm-5.3"),
+    "glm": ("openrouter-glm", GLM_DEFAULT, "z-ai/glm-5.4"),
     "kimi": ("openrouter-kimi", KIMI_DEFAULT, "moonshotai/kimi-k3"),
 }
 

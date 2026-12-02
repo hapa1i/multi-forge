@@ -593,6 +593,7 @@ class TestOpenRouterSlugAliases:
         assert resolve_model_id("glm-5-2") == "glm-5.2"
         assert resolve_model_id("glm-5-1") == "glm-5.1"
         assert resolve_model_id("glm-5-3") == "glm-5.3"
+        assert resolve_model_id("glm-5-4") == "glm-5.4"
 
     def test_metadata_lookups_accept_openrouter_slugs(self):
         assert get_context_window_tokens("anthropic/claude-opus-4.6") == 1000000

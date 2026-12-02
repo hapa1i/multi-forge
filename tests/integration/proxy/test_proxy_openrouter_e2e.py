@@ -176,10 +176,10 @@ class TestCurrentDefaultsWithOpenRouter:
     def test_glm_tiers_and_opus_completion(self, proxy_server_openrouter_glm: str) -> None:
         with httpx.Client() as client:
             health = client.get(f"{proxy_server_openrouter_glm}/").json()
-        assert health["runtime"]["tier_mappings"]["sonnet"] == "z-ai/glm-5.3"
-        assert health["runtime"]["tier_mappings"]["opus"] == "z-ai/glm-5.3"
+        assert health["runtime"]["tier_mappings"]["sonnet"] == "z-ai/glm-5.4"
+        assert health["runtime"]["tier_mappings"]["opus"] == "z-ai/glm-5.4"
 
-        _assert_tier_completion(proxy_server_openrouter_glm, "claude-opus-4-5-20251101", "opus", "z-ai/glm-5.3")
+        _assert_tier_completion(proxy_server_openrouter_glm, "claude-opus-4-5-20251101", "opus", "z-ai/glm-5.4")
 
     def test_gemini_flash_tiers_and_haiku_completion(self, proxy_server_openrouter_gemini_flash: str) -> None:
         with httpx.Client() as client:

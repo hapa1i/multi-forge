@@ -460,6 +460,7 @@ class TestOpenRouterOpenModelsCatalog:
             "z-ai/glm-5.1": ("glm-5.1", 202752, 202752),
             "z-ai/glm-5.2": ("glm-5.2", 1048576, 131072),
             "z-ai/glm-5.3": ("glm-5.3", 1048576, 131072),
+            "z-ai/glm-5.4": ("glm-5.4", 1048576, 131072),
             "google/gemma-4-31b-it": ("gemma-4-31b-it", 262144, 16384),
         }
 
@@ -473,6 +474,7 @@ class TestOpenRouterOpenModelsCatalog:
         catalog = load_model_catalog(force_reload=True)
 
         for model_id in (
+            "glm-5.4",
             "kimi-k2.5",
             "kimi-k2.6",
             "kimi-k2.7-code",
@@ -505,11 +507,11 @@ class TestOpenRouterOpenModelsCatalog:
         assert spec.litellm_reasoning_efforts == ("high", "xhigh")
         assert spec.default_reasoning_effort == "high"
 
-    def test_glm_53_reasoning_effort_list_matches_openrouter(self):
-        """GLM 5.3 replaces xhigh with the provider's max effort label."""
+    @pytest.mark.parametrize("model", ["glm-5.3", "glm-5.4"])
+    def test_glm_reasoning_efforts_match_openrouter(self, model: str):
         catalog = load_model_catalog(force_reload=True)
 
-        spec = catalog.get("glm-5.3")
+        spec = catalog.get(model)
         assert spec.litellm_reasoning_efforts == ("low", "high", "max")
         assert spec.default_reasoning_effort == "max"
 
