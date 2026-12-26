@@ -225,12 +225,15 @@ Models not in Forge's catalog (e.g., `meta-llama/llama-3.1-70b`) work -- the pro
 ### OpenRouter zero data retention (ZDR)
 
 Direct OpenRouter proxies send `provider.zdr: true` on every request when `allow_non_zdr` is false or omitted.
-OpenRouter enforces ZDR. Forge uses `zdr_fallbacks` to replace known ineligible models before dispatch.
+OpenRouter applies the account and guardrail settings for
+[Safety Retention](https://openrouter.ai/docs/guides/features/zdr) even with this flag. Select **ZDR only** for both
+Google and other models if your policy excludes retention for abuse prevention. Forge uses `zdr_fallbacks` for
+configured substitutions before dispatch.
 
-GPT-6 Astra, Sol, Luna and their three Pro variants had ZDR endpoints on September 23, 2026. September checks also
-confirmed endpoints for Opus 5.5, Gemini 3.8 Flash and the added DeepSeek and GLM models. On November 19, 2026,
-OpenRouter listed Azure ZDR endpoints for all six GPT-6 models plus GPT-6.2 Astra, Sol and both 6.2 Pro variants.
-[OpenRouter ZDR endpoint catalog](https://openrouter.ai/api/v1/endpoints/zdr)
+On December 26, 2026 the [endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) had no Opus 5.6 route and listed
+only Safety Retention endpoints for GPT-6.3 Astra and Gemini Helium. The same restriction applied to GPT-6.2 Astra and
+Gemini 4 Neon. A strict account may receive a refusal. Forge keeps these explicit selections intact. For Opus 5.6, check
+the [native route and retention terms](model_selection.md#december-model-pins) or explicitly select Opus 5.5.
 
 Fable 5 (2026-08-21), Fable 5.1 (2026-09-02) and Fable 5.2 (2026-11-10) lacked ZDR endpoints. The November audit
 confirmed Opus 5.5. Qwen3.8 Flash and Max 0902 lacked eligible endpoints on 2026-09-23. Forge applies these Fable and

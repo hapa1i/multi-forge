@@ -671,7 +671,14 @@ GPT-6.2 Astra is the general OpenAI Sonnet/Opus default and the OpenAI workflow 
 Opus. The general Haiku tier uses GPT-5.4 Mini. Session aliases `astra` and `sol` select the standard 6.2 models. Both
 require reasoning (`low` through `max`), reject sampling overrides, and use Responses on LiteLLM routes. The versioned
 GPT-6 Astra and GPT-6.1 Sol IDs retain their profiles and routes. OpenRouter serves both 6.2 Pro variants under separate
-IDs. Only the two standard IDs have native LiteLLM deployments.
+IDs. Both standard 6.2 IDs and the explicit GPT-6.3 Astra pin have native LiteLLM deployments.
+
+The [December pins](end-user/model_selection.md#december-model-pins) add versioned workers and family template
+alternatives without changing tier mappings or the workflow quorum. Claude Opus and Sonnet 5.6 use adaptive thinking.
+Haiku 5.5 also accepts disabled thinking. LiteLLM drops `reasoning_effort: none` for Anthropic, so the client emits
+`thinking.type: disabled` for models that advertise this mode and reports that field in the effort observation. Gemini
+Helium uses the native Gemini thinking-level and tool-signature path, including `minimal` effort. DeepSeek 1214, Qwen4
+35B and MiniMax M4 reuse the existing OpenRouter families.
 
 GPT-6 Sol and Luna accept sampling overrides at `none` effort (`sampling_requires_no_reasoning`). A temperature override
 on either model requires an explicit `reasoning_effort: none` in the proxy configuration. The request builder also
@@ -751,12 +758,12 @@ override validation reject manual budgets for every catalog model whose thinking
 translated request builder removes unsupported sampling fields after merging provider extras, using the intrinsic
 catalog even when gateway metadata does not yet recognize the model.
 
-LiteLLM 1.102 packages original GPT-6 Astra and Gemini 3.8 Flash metadata. Bundled GPT-6.2 Astra/Sol, GPT-6.1 Sol, GPT-6
-Sol/Luna, Gemini 4, Claude 5.5, and Fable 5.2 deployments supply capability and token/cache pricing in `model_info`.
-GPT-6.2 and 6.1 Sol cache reads cost 5% of uncached input. The GPT-6.2 deployments include the premium above 272K
-tokens. The managed adapter launches LiteLLM 1.102.2 through `forge.backend.litellm_pricing`. At billing time, the
-calculator reads the long-context Ultrafast and 12-hour cache-write rates from the selected GPT-6.2 deployment's
-registered pricing row, so separately priced deployments of the same model use their own rates. LiteLLM still serves its
+LiteLLM 1.102 packages original GPT-6 Astra and Gemini 3.8 Flash metadata. Bundled GPT-6.3 Astra, GPT-6.2 Astra/Sol,
+GPT-6.1 Sol, GPT-6 Sol/Luna, Gemini 4, Helium, Claude 5.5/5.6 and Fable 5.2 deployments supply capabilities and
+token/cache pricing in `model_info`. Haiku 5.5 uses two pricing bands with a 100K input threshold. GPT-6.3 Astra,
+GPT-6.2 and 6.1 Sol cache reads cost 5% of uncached input. The managed adapter launches LiteLLM 1.102.2 through
+`forge.backend.litellm_pricing`. The calculator reads each GPT-6.2 and GPT-6.3 deployment's registered prices for
+12-hour cache writes and the premium above 272K tokens. Only 6.2 includes Ultrafast rates. LiteLLM still serves its
 native public model metadata. The launcher installs the backport in the server and in Uvicorn's spawned workers. When
 the Responses receipt reports write counts by retention, the gateway applies the corresponding 30-minute and 12-hour
 rates. Forge records the gateway's reported amount for telemetry and caps.

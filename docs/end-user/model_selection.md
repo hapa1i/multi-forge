@@ -295,6 +295,58 @@ different providers within a single workflow (GPT for planning, Claude for execu
 The tradeoff is cost: you pay API rates instead of bundled subscription pricing. Use Forge
 [spend caps](proxy.md#cost-tracking-and-spend-caps) when you want warn/reject limits on that spend.
 
+### December model pins
+
+Use the following IDs with `forge session start --model` or `forge workflow panel -m`. The unversioned aliases, tier
+defaults and default panel retain their previous models. Each Claude worker runs directly. A Claude session can also
+select a translated Anthropic proxy. The other workers can use OpenRouter.
+
+| Model or worker ID         | OpenRouter slug                     | Proxy tiers                       |
+| -------------------------- | ----------------------------------- | --------------------------------- |
+| `claude-opus-5.6`          | `anthropic/claude-opus-5.6`         | Opus, subject to retention policy |
+| `claude-sonnet-5.6`        | `anthropic/claude-sonnet-5.6`       | Sonnet                            |
+| `claude-haiku-5.5`         | `anthropic/claude-haiku-5.5`        | Haiku                             |
+| `deepseek-v4.1-flash-1214` | `deepseek/deepseek-v4.1-flash-1214` | All                               |
+| `qwen4-35b-a3b`            | `qwen/qwen4-35b-a3b`                | All                               |
+| `minimax-m4`               | `minimax/minimax-m4`                | Sonnet and Opus                   |
+| `gpt-6.3-astra`            | `openai/gpt-6.3-astra`              | Sonnet and Opus                   |
+| `gemini-helium`            | `google/gemini-helium`              | All                               |
+
+```bash
+forge session start sonnet-trial --no-proxy --model claude-sonnet-5-6
+forge session start qwen-trial --proxy openrouter-qwen --model qwen4-35b-a3b --model-tier sonnet
+forge workflow panel -p "Check the diff for regressions" -m claude-haiku-5.5,deepseek-v4.1-flash-1214
+```
+
+Check [OpenRouter retention](proxy.md#openrouter-zero-data-retention-zdr) before selecting Opus 5.6, GPT-6.3 Astra or
+Gemini Helium. For direct Opus 5.6, check your organization's
+[Anthropic retention terms](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). Use
+[Claude Code 2.1.354 or newer](https://code.claude.com/docs/en/model-config) for 5.6.
+
+- [Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide) and
+  [Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide) use adaptive thinking with medium
+  effort by default. Remove manual budgets, sampling settings and `between_tools`. Use `auto` or `none` tool choice and
+  preserve signed history on native Messages routes.
+- [Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide) also defaults to adaptive thinking.
+  It accepts `thinking: {type: disabled}`. Use `reasoning_effort: none` for translated requests and prefer automatic
+  tool choice on OpenRouter. Above 100,000 input tokens,
+  [higher rates](https://platform.claude.com/docs/en/about-claude/pricing) apply to the entire request.
+- [DeepSeek 1214](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214) accepts `none`, `low`, `high` and `max`.
+  [Qwen4 35B](https://openrouter.ai/qwen/qwen4-35b-a3b) accepts `none`, `low`, `high` and `xhigh`.
+  [MiniMax M4](https://openrouter.ai/minimax/minimax-m4) requires reasoning. These are hosted OpenRouter routes.
+- [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) uses Responses on LiteLLM. Choose a fixed
+  effort from `low` through `max`. The long-context premium applies above 272,000 input tokens. Use Priority for fast
+  service. The 6.2 Ultrafast rates do not apply.
+- [Gemini Helium](https://aistudio.google.com/docs/whats-new-gemini-helium) supports `minimal`, `low`, `medium`, `high`
+  and `xhigh`. Its native default is `high`. Check the selected tier's effort override.
+
+For a [saved proxy or backend](proxy.md#updating-saved-proxy-and-backend-configurations), copy the desired
+`model_alternatives` entries from `forge proxy template show <template> --raw`. For example, under
+`model_alternatives.sonnet` use `claude-sonnet-5-6: anthropic/claude-sonnet-5.6` on OpenRouter and
+`claude-sonnet-5-6: anthropic/claude-sonnet-5-6` on LiteLLM. Local LiteLLM needs the complete matching deployment
+including `model_info`. Remote gateways must serve the chosen deployment. Helium uses `gemini/gemini-helium` locally and
+`vertex_ai/gemini-helium` on the shared template. Restart the backend before its proxies.
+
 <a name="picking-up-gpt-6-astra-defaults-after-an-upgrade"></a>
 
 ### GPT-6.2 Astra and Sol
@@ -658,13 +710,13 @@ model alternative.
 
 The existing OpenRouter family templates also expose these explicit alternatives without changing their tier defaults:
 
-| Template              | New alternatives                                                          |
-| --------------------- | ------------------------------------------------------------------------- |
-| `openrouter-deepseek` | `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash`, `deepseek-v4-pro-0813` |
-| `openrouter-kimi`     | `kimi-k3.1-pro`                                                           |
-| `openrouter-minimax`  | `minimax-m3.1-flash`                                                      |
-| `openrouter-qwen`     | `qwen3.8-flash`, `qwen3.8-max-0902`                                       |
-| `openrouter-glm`      | `glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`                              |
+| Template              | New alternatives                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `openrouter-deepseek` | `deepseek-v4.1-flash-1214`, `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash`, `deepseek-v4-pro-0813` |
+| `openrouter-kimi`     | `kimi-k3.1-pro`                                                                                       |
+| `openrouter-minimax`  | `minimax-m4`, `minimax-m3.1-flash`                                                                    |
+| `openrouter-qwen`     | `qwen4-35b-a3b`, `qwen3.8-flash`, `qwen3.8-max-0902`                                                  |
+| `openrouter-glm`      | `glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`                                                          |
 
 The dated Qwen Max entry preserves the explicit snapshot identity; `qwen3.8-max` remains separately selectable.
 

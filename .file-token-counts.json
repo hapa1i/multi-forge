@@ -75,10 +75,10 @@
       "tokens": 24350
     },
     "docs/design_runtime.md": {
-      "sha256": "3c7dc1208af1dd9255d85209cf5c602a0a2124f9db4975639d1b7bf0f6f2436a",
+      "sha256": "6f2c8c53812b7c89a2a6519e341b3cd378f20117f5d09dea45ef9ab0c5cb4c8a",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 23521
+      "tokens": 23823
     },
     "docs/design_telemetry.md": {
       "sha256": "9b7e69077cfd29cbe6cad8f2af11c3d9a25bcfa8c23b07c22f8d65d5ae30db5f",
@@ -92,11 +92,17 @@
       "family": "anthropic",
       "tokens": 27346
     },
-    "docs/end-user/proxy.md": {
-      "sha256": "c661b7075b56c09f8622162a9d9dc4db1dfcfb7ca09c08109366256dba1aedfe",
+    "docs/end-user/model_selection.md": {
+      "sha256": "03b109256c9be4d4e6ddaeae7a9d6d89a2f48dc739e82eec8acd99e9a77bce4c",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 24761
+      "tokens": 20787
+    },
+    "docs/end-user/proxy.md": {
+      "sha256": "363d4d4d8a9071dbcfe0cebdfcaafa4713997ccd61078bd0abbfec38e71cdaeb",
+      "method": "claude-opus-5",
+      "family": "anthropic",
+      "tokens": 24826
     },
     "docs/end-user/session.md": {
       "sha256": "91bfcaa88e72b0e929c85512ca326ebf1aeaab89ef97bd479e18901dcfadeae1",
