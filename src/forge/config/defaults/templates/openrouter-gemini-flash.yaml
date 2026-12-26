@@ -4,7 +4,7 @@
 # Requires OPENROUTER_API_KEY in .env (or environment).
 #
 # All tiers use Gemini 4 Hydrogen, differentiated by reasoning_effort.
-# Gemini 3.8 Flash and earlier cataloged Flash releases remain selectable.
+# Gemini Helium and earlier Flash releases are explicit alternatives.
 
 proxy:
   family: gemini
@@ -20,18 +20,21 @@ proxy:
       opus: google/gemini-4-hydrogen
     model_alternatives:
       haiku:
+        gemini-helium: google/gemini-helium
         gemini-2.5-flash: google/gemini-2.5-flash
         gemini-3.5-flash: google/gemini-3.5-flash
         gemini-3.6-flash: google/gemini-3.6-flash
         gemini-3.7-flash: google/gemini-3.7-flash
         gemini-3.8-flash: google/gemini-3.8-flash
       sonnet:
+        gemini-helium: google/gemini-helium
         gemini-2.5-flash: google/gemini-2.5-flash
         gemini-3.5-flash: google/gemini-3.5-flash
         gemini-3.6-flash: google/gemini-3.6-flash
         gemini-3.7-flash: google/gemini-3.7-flash
         gemini-3.8-flash: google/gemini-3.8-flash
       opus:
+        gemini-helium: google/gemini-helium
         gemini-2.5-flash: google/gemini-2.5-flash
         gemini-3.5-flash: google/gemini-3.5-flash
         gemini-3.6-flash: google/gemini-3.6-flash

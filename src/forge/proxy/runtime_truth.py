@@ -15,6 +15,7 @@ _EFFORT_WIRES = frozenset(
         "reasoning_effort",
         "reasoning.effort",
         "thinkingConfig.thinkingLevel",
+        "thinking.type",
         "output_config.effort",
         "dropped",
     }
@@ -142,6 +143,10 @@ def _valid_effort_record(tier: str, record: dict[str, Any]) -> bool:
             return False
     for field in ("derived", "floor", "pre_clamp", "resolved", "applied"):
         value = record[field]
+        if field == "applied" and record["wire"] == "thinking.type":
+            if value != "disabled":
+                return False
+            continue
         if value is not None and (not isinstance(value, str) or value not in _EFFORT_LEVELS):
             return False
     supported = record["supported"]

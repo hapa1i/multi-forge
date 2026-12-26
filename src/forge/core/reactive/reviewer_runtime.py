@@ -30,7 +30,11 @@ READ_ONLY_FLAGS = (
     "",
 )
 MIN_REVIEWER_VERSION = "2.1.248"
-_GPT_62_CODEX_MIN_VERSION = Version("0.166.0")
+_CODEX_REVIEWER_MIN_VERSIONS = {
+    "gpt-6.2-astra": Version("0.166.0"),
+    "gpt-6.2-sol": Version("0.166.0"),
+    "gpt-6.3-astra": Version("0.177.1"),
+}
 _CONTRACT_VERSION = 1
 
 
@@ -93,17 +97,18 @@ def require_reviewer_runtime(*, env: dict[str, str], deadline: float) -> str:
 
 
 def require_codex_reviewer_model(model: str | None, *, preflight: CodexPreflight | None = None) -> None:
-    """Check the GPT-6.2 CLI floor at setup and against cached readiness in hooks."""
-    if model not in ("gpt-6.2-astra", "gpt-6.2-sol"):
+    """Check the model-specific CLI floor at setup and against cached readiness in hooks."""
+    minimum = _CODEX_REVIEWER_MIN_VERSIONS.get(model or "")
+    if minimum is None:
         return
     version = preflight.version if preflight is not None else get_runtime("codex").detect()
     try:
-        if Version(version or "") >= _GPT_62_CODEX_MIN_VERSION:
+        if Version(version or "") >= minimum:
             return
     except InvalidVersion:
         pass
     raise ValueError(
-        f"{model} requires Codex CLI {_GPT_62_CODEX_MIN_VERSION} or later (detected {version or 'unknown'}). "
+        f"{model} requires Codex CLI {minimum} or later (detected {version or 'unknown'}). "
         "Update Codex and run 'forge runtime preflight codex'."
     )
 

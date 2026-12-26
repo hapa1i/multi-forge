@@ -14,6 +14,10 @@ pytestmark = pytest.mark.integration
 @pytest.mark.parametrize(
     ("family", "model", "slug", "prior"),
     [
+        ("minimax", "minimax-m4", "minimax/minimax-m4", "minimax/minimax-m3"),
+        ("deepseek", "deepseek-v4.1-flash-1214", "deepseek/deepseek-v4.1-flash-1214", "deepseek/deepseek-v4-pro"),
+        ("openai", "gpt-6.3-astra", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra"),
+        ("gemini", "gemini-helium", "google/gemini-helium", "google/gemini-4-neon"),
         ("kimi", "kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro", "moonshotai/kimi-k3"),
         ("minimax", "minimax-m3.1-flash", "minimax/minimax-m3.1-flash", "minimax/minimax-m3"),
         ("deepseek", "deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4-pro"),

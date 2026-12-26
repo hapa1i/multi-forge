@@ -110,8 +110,15 @@ class TestRunMultiReviewE2E:
                 "gpt-6.2-astra-pro": "openai/gpt-6.2-astra-pro",
                 "gpt-6.2-sol-pro": "openai/gpt-6.2-sol-pro",
             },
+            {
+                "deepseek-v4.1-flash-1214": "deepseek/deepseek-v4.1-flash-1214",
+                "qwen4-35b-a3b": "qwen/qwen4-35b-a3b",
+                "minimax-m4": "minimax/minimax-m4",
+                "gpt-6.3-astra": "openai/gpt-6.3-astra",
+                "gemini-helium": "google/gemini-helium",
+            },
         ],
-        ids=["october-models", "gpt-6.2"],
+        ids=["october-models", "gpt-6.2", "december-models"],
     )
     def test_workers_keep_exact_models_on_a_shared_proxy(
         self, mock_claude_workspace: ContainerLike, request: pytest.FixtureRequest, models: dict[str, str]
@@ -257,6 +264,20 @@ class TestRunMultiReviewE2E:
         plain = [text for text in stdin_texts if "Claude Opus 4.8 bounded-review worker" not in text]
         assert len(plain) == 1
         assert all("ping" in text for text in stdin_texts)
+
+    def test_december_claude_workers_pin_each_native_tier(self, mock_claude_workspace: ContainerLike) -> None:
+        result = mock_claude_workspace.exec(
+            "cd /workspace && forge workflow panel --models claude-opus-5.6,claude-sonnet-5.6,claude-haiku-5.5 "
+            "-p 'ping' --timeout 5 --json",
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["successful"] == 3
+        envs = _read_capture_files(mock_claude_workspace, "/tmp/claude_env_*.log")
+        assert len(envs) == 3
+        for tier, version in (("haiku", "5-5"), ("sonnet", "5-6"), ("opus", "5-6")):
+            pin = f"ANTHROPIC_DEFAULT_{tier.upper()}_MODEL=claude-{tier}-{version}"
+            assert any(pin in env and f"ANTHROPIC_MODEL={tier}" in env for env in envs)
 
     def test_check_mode_fails_on_nonzero_exit(self, mock_claude_workspace: ContainerLike) -> None:
         result = mock_claude_workspace.exec(

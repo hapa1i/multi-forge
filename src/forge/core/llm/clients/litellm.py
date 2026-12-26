@@ -53,12 +53,12 @@ logger = logging.getLogger(__name__)
 # Direct providers (and surfaces that drop raw headers) don't set it → cost unavailable.
 LITELLM_COST_HEADER = "x-litellm-response-cost"
 
-# LiteLLM 1.102 special-cases "gemini-3" names only. For Gemini 4 it maps generic effort to unsupported
-# token budgets and leaves unsigned tool calls unsigned, so Forge sends the native thinking level and a
-# placeholder signature. A deployment may be addressed with or without a prefix.
-_GEMINI_4_MODELS = frozenset(
+# LiteLLM 1.102 special-cases "gemini-3" names only. For Gemini 4 and Helium it maps effort to
+# unsupported token budgets and leaves unsigned tool calls unsigned, so Forge sends the native thinking level and
+# a placeholder signature. A deployment may be addressed with or without a prefix.
+_NATIVE_THINKING_LEVEL_MODELS = frozenset(
     f"{prefix}{model}"
-    for model in ("gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon")
+    for model in ("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon")
     for prefix in ("gemini/", "vertex_ai/", "")
 )
 # The placeholder LiteLLM sends for unsigned Gemini 3 tool calls. Google also accepts it for Gemini 4.
@@ -428,7 +428,7 @@ class LiteLLMClient:
         effort_wire = "reasoning_effort"
         effort_dropped = False
 
-        if self._model in _GEMINI_4_MODELS:
+        if self._model in _NATIVE_THINKING_LEVEL_MODELS:
             _sign_unsigned_tool_steps(kwargs["messages"])
             # The native provider parameter preserves every cataloged thinking level.
             extra_body = dict(kwargs.get("extra_body") or {})
@@ -455,6 +455,16 @@ class LiteLLMClient:
 
         observation = applied_effort(kwargs, effort_wire)
         final_extra_body = kwargs.get("extra_body")
+        # LiteLLM drops reasoning_effort=none on Anthropic. Haiku 5.5 would resume adaptive thinking.
+        if observation.applied == "none" and model_exists(self._model):
+            spec = get_model_spec(self._model)
+            if "disabled" in (spec.thinking_modes or ()):
+                extra_body = dict(final_extra_body or {})
+                extra_body.pop("reasoning_effort", None)
+                kwargs.pop("reasoning_effort", None)
+                extra_body["thinking"] = {"type": "disabled"}
+                kwargs["extra_body"] = extra_body
+                observation = applied_effort(kwargs, "thinking.type")
         if effort_dropped and not (isinstance(final_extra_body, dict) and "reasoning_effort" in final_extra_body):
             observation = AppliedEffort(
                 applied=None,

@@ -33,13 +33,16 @@ proxy:
       qwen/qwen3.8-max-0902: qwen/qwen3.8-2.4t-a95b
     model_alternatives:
       haiku:
+        qwen4-35b-a3b: qwen/qwen4-35b-a3b
         qwen3.8-flash: qwen/qwen3.8-flash
       sonnet:
+        qwen4-35b-a3b: qwen/qwen4-35b-a3b
         qwen3.8-flash: qwen/qwen3.8-flash
         qwen3.7-plus: qwen/qwen3.7-plus
         qwen3.6-plus: qwen/qwen3.6-plus
         qwen3-coder: qwen/qwen3-coder
       opus:
+        qwen4-35b-a3b: qwen/qwen4-35b-a3b
         qwen3.8-flash: qwen/qwen3.8-flash
         qwen3.8-max-0902: qwen/qwen3.8-max-0902
         qwen3.7-max: qwen/qwen3.7-max

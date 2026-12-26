@@ -1,7 +1,7 @@
 # Template: openrouter-openai
 # OpenAI models via OpenRouter (direct, no LiteLLM)
 #
-# OpenRouter serves standard GPT-6.2 models and their Pro variants.
+# GPT-6.3 Astra and GPT-6.2 Pro models are explicit alternatives.
 # Requires OPENROUTER_API_KEY in .env (or environment).
 #
 # Haiku uses gpt-5.4-mini. Sonnet and Opus use gpt-6.2-astra,
@@ -24,6 +24,7 @@ proxy:
         gpt-6-luna: openai/gpt-6-luna
         gpt-6-luna-pro: openai/gpt-6-luna-pro
       sonnet:
+        gpt-6.3-astra: openai/gpt-6.3-astra
         gpt-6.2-sol: openai/gpt-6.2-sol
         gpt-6-astra: openai/gpt-6-astra
         gpt-6.2-sol-pro: openai/gpt-6.2-sol-pro
@@ -36,6 +37,7 @@ proxy:
         gpt-5.6-sol: openai/gpt-5.6-sol
         gpt-6-astra-pro: openai/gpt-6-astra-pro
       opus:
+        gpt-6.3-astra: openai/gpt-6.3-astra
         gpt-6.2-sol: openai/gpt-6.2-sol
         gpt-6-astra: openai/gpt-6-astra
         gpt-6.2-sol-pro: openai/gpt-6.2-sol-pro

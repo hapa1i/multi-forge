@@ -1,4 +1,4 @@
-"""Neon and Hydrogen send four native thinking levels through LiteLLM and keep the full unary output limit."""
+"""Neon, Hydrogen and Helium send native thinking levels through LiteLLM and keep the full unary output limit."""
 
 import json
 from typing import Any
@@ -15,7 +15,7 @@ from forge.core.provider_types import ProviderType
 
 pytestmark = pytest.mark.asyncio
 
-MODELS = ("gemini-4-neon", "gemini-4-hydrogen")
+MODELS = ("gemini-4-neon", "gemini-4-hydrogen", "gemini-helium")
 
 
 @pytest.mark.parametrize("model", [f"{prefix}{model}" for model in MODELS for prefix in ("gemini/", "vertex_ai/", "")])
@@ -48,12 +48,27 @@ async def test_sends_native_thinking_config(model: str, effort: ModelReasoningEf
 
 
 @pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize("effort", ["minimal", "max", "disable", "none"])
+@pytest.mark.parametrize("effort", ["max", "disable", "none"])
 async def test_rejects_unsupported_effort_before_dispatch(model: str, effort: ModelReasoningEffort) -> None:
     client = LiteLLMClient(f"gemini/{model}", provider="litellm_local")
 
     with pytest.raises(ValueError, match="reasoning_effort"):
         client._build_request_kwargs([], None, ModelHyperparameters(reasoning_effort=effort))
+
+
+@pytest.mark.parametrize("model", MODELS)
+async def test_minimal_is_specific_to_helium(model: str) -> None:
+    client = LiteLLMClient(f"gemini/{model}", provider="litellm_local")
+    params = ModelHyperparameters(reasoning_effort="minimal")
+    if model != "gemini-helium":
+        with pytest.raises(ValueError, match="reasoning_effort"):
+            client._build_request_kwargs([], None, params)
+        return
+    requests: list[dict[str, Any]] = []
+    async with _recording_sdk(requests) as sdk:
+        client._client = sdk
+        await client.complete([Message(role="user", content="hello")], hyperparams=params)
+    assert requests[0]["thinkingConfig"] == {"thinkingLevel": "minimal", "includeThoughts": True}
 
 
 @pytest.mark.parametrize("model", MODELS)

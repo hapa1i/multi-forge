@@ -1,4 +1,4 @@
-"""Backport GPT-6.2 pricing metadata and Responses cache retention to the pinned LiteLLM 1.102.2 gateway."""
+"""Backport GPT-6.2 and GPT-6.3 pricing metadata and Responses cache retention to the pinned LiteLLM 1.102.2 gateway."""
 
 from __future__ import annotations
 
@@ -16,7 +16,9 @@ _NATIVE_USAGE = cost_calculator._get_usage_object
 _NATIVE_RATES = token_pricing._get_token_base_cost
 _WRITE = "cache_creation_input_token_cost"
 _WRITE_12H = f"{_WRITE}_above_12hr"
-_GPT_62 = {"gpt-6.2-astra", "gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.2-sol"}
+_CACHE_WRITE_MODELS = {
+    f"{prefix}{model}" for model in ("gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra") for prefix in ("", "openai/")
+}
 _LONG_ULTRAFAST = {
     f"{field}_above_272k_tokens_ultrafast"
     for field in ("input_cost_per_token", "output_cost_per_token", "cache_read_input_token_cost", _WRITE)
@@ -69,7 +71,7 @@ def _rates_with_write_retention(
     # Read that row so two deployments of the same model can charge different amounts.
     key = model_info.get("key", "")
     row = litellm.model_cost.get(key, {})
-    if key not in _GPT_62 and row.get("base_model") not in _GPT_62:
+    if key not in _CACHE_WRITE_MODELS and row.get("base_model") not in _CACHE_WRITE_MODELS:
         return rates(model_info)
     if model_info.get("litellm_provider") not in {None, "openai"}:
         return rates(model_info)

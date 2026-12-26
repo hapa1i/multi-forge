@@ -2,7 +2,7 @@
 # Gemini models via remote/shared LiteLLM
 #
 # Default template for Gemini access through a shared LiteLLM gateway.
-# The shared instance must serve vertex_ai/gemini-4-neon and vertex_ai/gemini-4-hydrogen.
+# The default tiers need vertex_ai/gemini-4-neon and vertex_ai/gemini-4-hydrogen. Helium is optional.
 # Requires LITELLM_API_KEY and LITELLM_BASE_URL in .env (or environment).
 
 proxy:
@@ -18,12 +18,14 @@ proxy:
       opus: vertex_ai/gemini-4-neon
     model_alternatives:
       haiku:
+        gemini-helium: vertex_ai/gemini-helium
         gemini-3.8-flash: vertex_ai/gemini-3.8-flash
         gemini-2.5-flash: vertex_ai/gemini-2.5-flash
         gemini-3.5-flash: vertex_ai/gemini-3.5-flash
         gemini-3.6-flash: vertex_ai/gemini-3.6-flash
         gemini-3.7-flash: vertex_ai/gemini-3.7-flash
       sonnet:
+        gemini-helium: vertex_ai/gemini-helium
         gemini-4-carbon: vertex_ai/gemini-4-carbon
         gemini-4-argon: vertex_ai/gemini-4-argon
         gemini-3.1-pro-preview: vertex_ai/gemini-3.1-pro-preview
@@ -35,6 +37,7 @@ proxy:
         gemini-3.6-flash: vertex_ai/gemini-3.6-flash
         gemini-3.7-flash: vertex_ai/gemini-3.7-flash
       opus:
+        gemini-helium: vertex_ai/gemini-helium
         gemini-4-carbon: vertex_ai/gemini-4-carbon
         gemini-4-argon: vertex_ai/gemini-4-argon
         gemini-3.1-pro-preview: vertex_ai/gemini-3.1-pro-preview

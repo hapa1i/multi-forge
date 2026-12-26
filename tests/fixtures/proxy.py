@@ -15,6 +15,7 @@ Usage:
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import socket
@@ -23,7 +24,9 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generator
+from typing import Any, Generator
+
+import httpx
 
 
 @dataclass
@@ -163,3 +166,33 @@ def proxy_context(
 
     finally:
         kill_process(proc.pid)
+
+
+def read_anthropic_message(response: httpx.Response, stream: bool) -> dict[str, Any]:
+    """Read a unary Messages reply or assemble the text and tool blocks from its event stream."""
+    assert response.status_code == 200, response.text[:500]
+    if not stream:
+        return response.json()
+    events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert not [event for event in events if event["type"] == "error"]
+    assert events[0]["type"] == "message_start"
+    assert events[-1]["type"] == "message_stop"
+    message = events[0]["message"]
+    blocks: dict[int, dict[str, Any]] = {}
+    arguments: dict[int, str] = {}
+    for event in events:
+        if event["type"] == "content_block_start":
+            blocks[event["index"]] = event["content_block"]
+        elif event["type"] == "content_block_delta":
+            index, delta = event["index"], event["delta"]
+            if delta["type"] == "text_delta":
+                blocks[index]["text"] += delta["text"]
+            elif delta["type"] == "input_json_delta":
+                arguments[index] = arguments.get(index, "") + delta["partial_json"]
+        elif event["type"] == "message_delta":
+            message.update(event["delta"])
+            message["usage"].update(event.get("usage", {}))
+    for index, value in arguments.items():
+        blocks[index]["input"] = json.loads(value)
+    message["content"] = [blocks[index] for index in sorted(blocks)]
+    return message
