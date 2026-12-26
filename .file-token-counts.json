@@ -93,16 +93,16 @@
       "tokens": 27346
     },
     "docs/end-user/model_selection.md": {
-      "sha256": "03b109256c9be4d4e6ddaeae7a9d6d89a2f48dc739e82eec8acd99e9a77bce4c",
+      "sha256": "ef57347d24f3dfe951b15f2d65454bc44350318a5c08a7f7360e31550d55dfe2",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 20787
+      "tokens": 20850
     },
     "docs/end-user/proxy.md": {
-      "sha256": "363d4d4d8a9071dbcfe0cebdfcaafa4713997ccd61078bd0abbfec38e71cdaeb",
+      "sha256": "3ddb87f182d89b10aa0274668c30bce184dcdf8fcaa31a5d15924be95bca3202",
       "method": "claude-opus-5",
       "family": "anthropic",
-      "tokens": 24826
+      "tokens": 24918
     },
     "docs/end-user/session.md": {
       "sha256": "91bfcaa88e72b0e929c85512ca326ebf1aeaab89ef97bd479e18901dcfadeae1",

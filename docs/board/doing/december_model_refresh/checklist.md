@@ -17,16 +17,18 @@ separate decision.
 
 ## Verification on December 26, 2026
 
-- `make test-unit` passed 12,313 tests. The five Helium cases added to
-  `tests/src/proxy/test_litellm_gemini_flash_support.py` also passed on the pinned LiteLLM version.
-  `make test-regression` passed 2,841 tests.
-- `scripts/test-integration.sh` passed 104 tests with dotenv disabled and local upstreams. Coverage included both tool
-  transports, the Haiku disable setting, Gemini levels, GPT-6.3 Priority billing, cap enforcement, saved backend and
-  proxy files, direct Claude workers, shared proxy workers, managed Codex and supervisor isolation.
+- `make test-unit` passed 12,338 tests. `make test-regression` passed 2,848 tests, including the Claude reviewer upgrade
+  from 2.1.353 to 2.1.354 and reuse of a cached executable probe.
+- `scripts/test-integration.sh` passed 111 tests with dotenv disabled and local upstreams. Coverage included both tool
+  transports, Haiku disabled thinking and native effort floors, Gemini levels, GPT-6.3 Priority billing, cap
+  enforcement, saved backend and proxy files, both Claude worker spellings, managed Codex and plan-file review through
+  both hooks. The two supervisor auth isolation cases passed with Claude Code 2.1.248 and again with
+  `FORGE_AUTH_TEST_CLAUDE_VERSION=2.1.354` in disposable containers.
 - Built the sdist and wheel with the repository's hashed constraints in a temporary directory.
   `scripts/test-wheel-runtime.sh` passed clean installation, gateway health and shutdown. An isolated install exposed
   111 catalog entries, 52 workers and all eight new workers with a running test proxy and fixture credentials. Codex
-  0.180.0 passed preflight. Codex-only, mixed and direct Claude panel checks used simulated model responses.
+  0.180.0 passed preflight. All three Gemini test tiers selected Helium. Codex-only, mixed and direct Claude panel
+  checks used simulated model responses.
 - `make pre-commit` passed, including type, file-size and Markdown link checks. See
   [model selection](../../../end-user/model_selection.md#december-model-pins) for deployment and migration guidance.
 

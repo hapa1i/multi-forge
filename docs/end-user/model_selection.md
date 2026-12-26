@@ -312,6 +312,9 @@ select a translated Anthropic proxy. The other workers can use OpenRouter.
 | `gpt-6.3-astra`            | `openai/gpt-6.3-astra`              | Sonnet and Opus                   |
 | `gemini-helium`            | `google/gemini-helium`              | All                               |
 
+Sessions and workflow workers accept both spellings of the three Claude pins above. For example, `claude-sonnet-5.6` and
+`claude-sonnet-5-6` select the same model.
+
 ```bash
 forge session start sonnet-trial --no-proxy --model claude-sonnet-5-6
 forge session start qwen-trial --proxy openrouter-qwen --model qwen4-35b-a3b --model-tier sonnet
