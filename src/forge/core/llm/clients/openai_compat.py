@@ -134,6 +134,8 @@ def build_chat_completion_kwargs(
     messages: list[Message],
     tools: list[dict[str, Any]] | None,
     hyperparams: ModelHyperparameters,
+    *,
+    catalog_model: str | None = None,
 ) -> dict[str, Any]:
     """Build kwargs for OpenAI chat.completions.create()."""
     kwargs: dict[str, Any] = {
@@ -160,7 +162,7 @@ def build_chat_completion_kwargs(
     if "openai" in hyperparams.extra:
         kwargs.update(hyperparams.extra["openai"])
 
-    _apply_sampling_constraints(model, kwargs)
+    _apply_sampling_constraints(catalog_model or model, kwargs)
     return kwargs
 
 

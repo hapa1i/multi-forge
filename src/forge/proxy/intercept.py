@@ -265,7 +265,11 @@ def _native_effort_support(
             if isinstance(thinking, dict) and thinking.get("type") == "between_tools":
                 if spec.between_tools_reasoning_efforts is not None:
                     return spec.between_tools_reasoning_efforts, spec.thinking_modes
-            return spec.litellm_reasoning_efforts, spec.thinking_modes
+            efforts = spec.litellm_reasoning_efforts
+            if efforts is not None:
+                # Native Messages disables thinking via thinking.type, never output_config.effort.
+                efforts = tuple(level for level in efforts if level not in _NO_FLOOR_EFFORTS)
+            return efforts, spec.thinking_modes
         return None
     return None
 
@@ -366,8 +370,7 @@ def apply_override(
     system_hash_before = hash_system_prompt(raw_body.get("system"))
     mutations: list[dict[str, Any]] = []
     warnings: list[str] = []
-    pending_reasoning: tuple[str, Any] | None = None
-    removed_sampling_parameters: list[str] = []
+    pending_reasoning: dict[str, Any] = {}
 
     # 1) Guards (block short-circuits before any mutation).
     system, guard_outcome = apply_guards(deepcopy(raw_body.get("system")), guards)
@@ -412,7 +415,7 @@ def apply_override(
     # 3) Reasoning-effort pin. Newer Claude models expose a native effort
     # control; older/unknown models retain the legacy thinking-budget mapping.
     if native_support is not None and reasoning_floor_effort is not None:
-        supported_efforts, _ = native_support
+        supported_efforts, thinking_modes = native_support
         thinking = raw_body.get("thinking")
         if (
             isinstance(thinking, dict)
@@ -429,10 +432,7 @@ def apply_override(
             supported_efforts=supported_efforts,
         )
         if pinned:
-            removed_sampling_parameters = sorted(
-                parameter for parameter in ("temperature", "top_p", "top_k") if parameter in raw_body
-            )
-            pending_reasoning = ("output_config", output_config)
+            pending_reasoning["output_config"] = output_config
             mutations.append(
                 {
                     "target": "output_config.effort",
@@ -440,7 +440,18 @@ def apply_override(
                     "effort_floor": reasoning_floor_effort,
                     "effort_before": effort_before,
                     "effort_after": effort_after,
-                    "removed_sampling_parameters": removed_sampling_parameters,
+                }
+            )
+        # A sufficient effort can already be present while thinking is disabled.
+        if "adaptive" in (thinking_modes or ()) and isinstance(thinking, dict) and thinking.get("type") == "disabled":
+            pending_reasoning["thinking"] = {**thinking, "type": "adaptive"}
+            mutations.append(
+                {
+                    "target": "thinking.type",
+                    "action": "reasoning_pin",
+                    "effort_floor": reasoning_floor_effort,
+                    "thinking_before": "disabled",
+                    "thinking_after": "adaptive",
                 }
             )
     elif reasoning_floor_effort is not None:
@@ -453,10 +464,7 @@ def apply_override(
             raw_body.get("thinking"), reasoning_floor_effort, raw_body.get("max_tokens")
         )
         if pinned:
-            removed_sampling_parameters = sorted(
-                parameter for parameter in ("temperature", "top_p", "top_k") if parameter in raw_body
-            )
-            pending_reasoning = ("thinking", new_thinking)
+            pending_reasoning["thinking"] = new_thinking
             mutations.append(
                 {
                     "target": "thinking",
@@ -464,7 +472,6 @@ def apply_override(
                     "effort_floor": reasoning_floor_effort,
                     "budget_before": budget_before,
                     "budget_after": budget_after,
-                    "removed_sampling_parameters": removed_sampling_parameters,
                 }
             )
 
@@ -473,9 +480,12 @@ def apply_override(
     candidate_body = dict(raw_body)
     if guard_outcome.stripped_count or system_prompt_augment:
         candidate_body["system"] = system
-    if pending_reasoning is not None:
-        field_name, value = pending_reasoning
-        candidate_body[field_name] = value
+    if pending_reasoning:
+        candidate_body.update(pending_reasoning)
+        removed_sampling_parameters = sorted(
+            parameter for parameter in ("temperature", "top_p", "top_k") if parameter in raw_body
+        )
+        mutations[-1]["removed_sampling_parameters"] = removed_sampling_parameters
         for parameter in removed_sampling_parameters:
             candidate_body.pop(parameter)
 

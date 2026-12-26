@@ -269,3 +269,31 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
     assert observation["tier_source"] == (
         "request" if route in {"passthrough", "haiku-disabled"} else "forge.model_tier_header"
     )
+
+
+@pytest.mark.parametrize("effort_proxy", ["passthrough"], indirect=True, scope="module")
+@pytest.mark.parametrize("effort,expected", [("low", "high"), ("max", "max")])
+def test_native_haiku_floor_reactivates_thinking(effort_proxy, effort: str, expected: str) -> None:
+    base_url, _, requests = effort_proxy
+    requests.clear()
+    launch = mint_run_id()
+    with httpx.Client(base_url=base_url, timeout=30) as client:
+        response = client.post(
+            "/v1/messages",
+            headers={FORGE_LAUNCH_HEADER: launch},
+            json={
+                "model": "claude-haiku-5-5",
+                "max_tokens": 128,
+                "thinking": {"type": "disabled"},
+                "output_config": {"effort": effort},
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+        assert response.status_code == 200, response.text[:1000]
+        observation = ProxyRuntimeTruth(client.get("/", params={"forge_launch": launch}).json()).effort["haiku"]
+    assert len(requests) == 1
+    assert requests[0]["body"]["thinking"] == {"type": "adaptive"}
+    assert requests[0]["body"]["output_config"] == {"effort": expected}
+    assert observation["applied"] == expected
+    assert observation["source"] == "override"
+    assert "none" not in observation["supported"]

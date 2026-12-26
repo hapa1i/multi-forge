@@ -21,6 +21,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 
 from forge.core.effort_observation import AppliedEffort
 from forge.core.models.catalog import get_model_spec, model_exists
+from forge.core.models.model_reference import strip_transport_model_suffix
 from forge.runtime_config import get_runtime_config
 
 from ..credentials import CredentialManager
@@ -424,7 +425,11 @@ class LiteLLMClient:
         hyperparams: ModelHyperparameters,
     ) -> tuple[dict[str, Any], AppliedEffort]:
         """Build the Chat Completions request and report its final effort parameter."""
-        kwargs = build_chat_completion_kwargs(self._model, messages, tools, hyperparams)
+        # Remote gateways can wrap a catalog ID in a deployment path and context suffix.
+        catalog_model = strip_transport_model_suffix(self._model)
+        if not model_exists(catalog_model):
+            catalog_model = catalog_model.split("/")[-1].lower()
+        kwargs = build_chat_completion_kwargs(self._model, messages, tools, hyperparams, catalog_model=catalog_model)
         effort_wire = "reasoning_effort"
         effort_dropped = False
 
@@ -456,8 +461,8 @@ class LiteLLMClient:
         observation = applied_effort(kwargs, effort_wire)
         final_extra_body = kwargs.get("extra_body")
         # LiteLLM drops reasoning_effort=none on Anthropic. Haiku 5.5 would resume adaptive thinking.
-        if observation.applied == "none" and model_exists(self._model):
-            spec = get_model_spec(self._model)
+        if observation.applied == "none" and model_exists(catalog_model):
+            spec = get_model_spec(catalog_model)
             if "disabled" in (spec.thinking_modes or ()):
                 extra_body = dict(final_extra_body or {})
                 extra_body.pop("reasoning_effort", None)
