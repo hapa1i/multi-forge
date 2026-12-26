@@ -143,11 +143,12 @@ retry follows auth/quota failure. Usage credits disabled is an account prerequis
 effort are supervisor-owned explicit choices; proxy tier mappings remain proxy-owned. Changing auth/model/effort after
 binding requires remove/reconfigure. Neither shared lane formats nor the three auxiliary consumers change.
 
-Claude reviewers require version 2.1.248 or later in major version 2 and a successful non-inference probe of every
-isolation flag. Capability results, including refusals, are cached by resolved executable identity; an auto-update
-invalidates that cache. Setup, host launch, and status expose incompatibility with recovery guidance. Subscription auth
-status remains a per-dispatch check; 2.1.291 is the measured version, not an exact-version admission pin. See the
-[Claude CLI contract](https://code.claude.com/docs/en/cli-reference).
+Claude reviewers require Claude Code 2.x starting at 2.1.248 and a successful non-inference probe of every
+[isolation flag](https://code.claude.com/docs/en/cli-reference). Explicit Opus 5.6 and Sonnet 5.6 reviewers require
+[2.1.354 or later](https://code.claude.com/docs/en/model-config). Forge caches the detected version and isolation result
+by executable identity. An auto-update invalidates the probe. Setup, launch, status and hook dispatch check the selected
+model against that version, so a refusal for 5.6 leaves older models available. Sidecar probes check the CLI inside the
+image. Subscription auth status remains a per-dispatch check.
 
 Inherited review projects `apiKeyHelper` from user settings and auth/provider environment settings from user settings
 and explicitly trusted project/local settings. A checkout-specific helper refuses with guidance to move it to user

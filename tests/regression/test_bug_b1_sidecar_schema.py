@@ -44,3 +44,11 @@ def test_stale_image_refuses_without_launching_or_mounting_user_state():
     args = probe.call_args.args[0]
     assert "--network" in args and "none" in args
     assert not any(arg in args for arg in ("-v", "--mount", "--env-file"))
+
+
+@pytest.mark.parametrize("model,needs_floor", [("claude-opus-5-5", False), ("claude-sonnet-5-6", True)])
+def test_image_probe_checks_model_only_when_a_newer_cli_is_required(model, needs_floor):
+    with patch("forge.sidecar.docker.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as probe:
+        require_sidecar_contract("sidecar", schema_version=3, reviewer=True, reviewer_model=model)
+    script = probe.call_args.args[0][-1]
+    assert (f"model={model!r}" in script) is needs_floor

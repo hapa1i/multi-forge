@@ -88,11 +88,11 @@ def validate_subscription_location(env: dict[str, str]) -> str | None:
 
 
 def preflight_subscription(
-    *, env: dict[str, str], cwd: str | None, deadline: float, control_args: Sequence[str]
+    *, env: dict[str, str], cwd: str | None, deadline: float, control_args: Sequence[str], model: str | None = None
 ) -> str:
     """Return the tested absolute CLI path, or refuse without model inference."""
     validate_subscription_location(env)
-    binary = require_reviewer_runtime(env=env, deadline=deadline)
+    binary = require_reviewer_runtime(env=env, deadline=deadline, model=model)
 
     def run(argv: list[str]):
         return run_guarded(argv, input="", env=env, cwd=cwd, timeout=min(10.0, deadline - monotonic()))

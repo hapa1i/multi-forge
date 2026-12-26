@@ -10,6 +10,7 @@ from time import monotonic
 
 from packaging.version import InvalidVersion, Version
 
+from forge.core.models.model_reference import normalize_model_reference
 from forge.core.paths import get_forge_home
 from forge.core.reactive.watchdog import run_guarded
 from forge.core.runtime.codex_preflight import CodexPreflight
@@ -30,25 +31,43 @@ READ_ONLY_FLAGS = (
     "",
 )
 MIN_REVIEWER_VERSION = "2.1.248"
+_CLAUDE_REVIEWER_MIN_VERSIONS = {
+    "claude-opus-5-6": Version("2.1.354"),
+    "claude-sonnet-5-6": Version("2.1.354"),
+}
 _CODEX_REVIEWER_MIN_VERSIONS = {
     "gpt-6.2-astra": Version("0.166.0"),
     "gpt-6.2-sol": Version("0.166.0"),
     "gpt-6.3-astra": Version("0.177.1"),
 }
-_CONTRACT_VERSION = 1
+_CONTRACT_VERSION = 2
 
 
-def require_reviewer_runtime(*, env: dict[str, str], deadline: float) -> str:
+def claude_reviewer_min_version(model: str | None) -> Version | None:
+    """Return any model-specific requirement beyond Claude's isolation flags."""
+    return _CLAUDE_REVIEWER_MIN_VERSIONS.get(normalize_model_reference(model) or "")
+
+
+def require_reviewer_runtime(*, env: dict[str, str], deadline: float, model: str | None = None) -> str:
+    """Check the selected model against the exact executable that will run the review."""
+    executable = shutil.which("claude", path=env.get("PATH"))
+    if executable is None:
+        raise ValueError("Claude reviewer is unavailable. Install Claude Code and run 'claude update'.")
+    binary = Path(executable).resolve()
+    detected = _verified_claude_version(binary, env=env, deadline=deadline)
+    minimum = claude_reviewer_min_version(model)
+    if minimum is not None and detected < minimum:
+        raise ValueError(f"{model} requires Claude Code {minimum} or later (detected {detected}). Run 'claude update'.")
+    return str(binary)
+
+
+def _verified_claude_version(binary: Path, *, env: dict[str, str], deadline: float) -> Version:
     """Probe a changed executable once; persist both supported and refused results.
 
     Auto-updates invalidate the cache through the resolved executable's identity.
     Authentication is deliberately not cached here: each subscription dispatch
     still checks the exact child environment with ``auth status``.
     """
-    executable = shutil.which("claude", path=env.get("PATH"))
-    if executable is None:
-        raise ValueError("Claude reviewer is unavailable. Install Claude Code and run 'claude update'.")
-    binary = Path(executable).resolve()
     stat = binary.stat()
     identity = [str(binary), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, _CONTRACT_VERSION]
     cache_key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
@@ -58,14 +77,16 @@ def require_reviewer_runtime(*, env: dict[str, str], deadline: float) -> str:
         if cached.get("identity") == identity and isinstance(cached.get("reason"), str):
             if cached["reason"]:
                 raise ValueError(cached["reason"])
-            return str(binary)
-    except (OSError, json.JSONDecodeError, AttributeError):
+            if isinstance(cached.get("version"), str):
+                return Version(cached["version"])
+    except (OSError, json.JSONDecodeError, AttributeError, InvalidVersion):
         pass
 
     def probe(args: list[str]):
         return run_guarded([str(binary), *args], input="", env=env, cwd="/", timeout=min(10, deadline - monotonic()))
 
     version = probe(["--version"])
+    detected = None
     reason = ""
     try:
         detected = Version(version.stdout.split()[0])
@@ -88,12 +109,15 @@ def require_reviewer_runtime(*, env: dict[str, str], deadline: float) -> str:
     # change the admission result or trigger an unverified fallback.
     try:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_json(cache, {"identity": identity, "reason": reason})
+        atomic_write_json(
+            cache, {"identity": identity, "reason": reason, "version": str(detected) if detected else None}
+        )
     except OSError:
         pass
     if reason:
         raise ValueError(reason)
-    return str(binary)
+    assert detected is not None
+    return detected
 
 
 def require_codex_reviewer_model(model: str | None, *, preflight: CodexPreflight | None = None) -> None:
@@ -141,13 +165,15 @@ def preflight_supervisor_runtime(config: SupervisorConfig, lane: LaneRecord, *, 
             env = subscription_environment()
             control_args: list[str] = list(READ_ONLY_FLAGS)
             CLAUDE_WORKER_PROFILE.apply(control_args, env)
-            preflight_subscription(env=env, cwd=cwd, deadline=expires, control_args=control_args)
+            preflight_subscription(
+                env=env, cwd=cwd, deadline=expires, control_args=control_args, model=config.supervisor_model
+            )
         else:
             from forge.core.reactive.reviewer_settings import inherited_auth_settings
 
             env = build_claude_env(direct=config.direct)
             inherited_auth_settings(env, cwd=cwd, direct=config.direct)
-            require_reviewer_runtime(env=env, deadline=expires)
+            require_reviewer_runtime(env=env, deadline=expires, model=config.supervisor_model)
     except Exception as exc:
         raise ValueError(f"Supervisor runtime is unavailable: {exc}") from exc
 

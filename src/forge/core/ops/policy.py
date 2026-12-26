@@ -424,7 +424,12 @@ def supervisor_set(
             from forge.sidecar.docker import require_sidecar_contract
 
             image = get_launch_preferences(manifest)[2] or get_runtime_config().sidecar_image
-            require_sidecar_contract(image, schema_version=3 if selected_model else 2, reviewer=True)
+            require_sidecar_contract(
+                image,
+                schema_version=3 if selected_model else 2,
+                reviewer=True,
+                reviewer_model=validated_config.supervisor_model,
+            )
     except (OSError, ValueError) as exc:
         raise SupervisorInputError(str(exc)) from exc
 

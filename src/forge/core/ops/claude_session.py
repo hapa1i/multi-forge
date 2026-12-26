@@ -1541,6 +1541,7 @@ def _run_sidecar_claude_session(
             sidecar_image,
             schema_version=manifest_for_write(manifest)["schema_version"],
             reviewer=bool(supervisor and supervisor.active),
+            reviewer_model=supervisor.supervisor_model if supervisor else None,
         )
     except ValueError as exc:
         raise ForgeOpError(str(exc)) from exc

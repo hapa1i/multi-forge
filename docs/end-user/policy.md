@@ -261,7 +261,9 @@ result in a warning, not a block.
 **Picking a supervisor model.** With a planning target, Claude reads the planner's conversation via `--resume` and must
 locate and cite specific plan items. Plan-only Claude and fresh Codex reviews receive the approved snapshot in-band.
 Native Codex reviews fork selected native history, with an explicit plan taking precedence when supplied. Select the
-reviewer with `--model`; the requested selector and any observed runtime model are recorded separately. For per-family
+reviewer with `--model`. Forge records the requested selector and any observed runtime model separately. Opus 5.6 and
+Sonnet 5.6 reviewers require [Claude Code 2.1.354](https://code.claude.com/docs/en/model-config) or later in the 2.x
+series. Run `claude update` if setup or `forge policy supervisor status` reports an older version. For per-family
 Claude-lane supervisor picks (including the Opus 4.6 vs 4.8 split, when to cross-route to Gemini for mid-long or
 multimodal planning sessions, and DeepSeek V4 Pro as a cost-efficient alternative), see
 [model_selection.md](model_selection.md).

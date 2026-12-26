@@ -237,7 +237,7 @@ def run_claude_session(
             auth_settings = inherited_auth_settings(
                 env, cwd=cwd, direct=direct, excluded_env=tuple(unset_env_vars or ())
             )
-            binary = require_reviewer_runtime(env=env, deadline=expires)
+            binary = require_reviewer_runtime(env=env, deadline=expires, model=model)
         except Exception as exc:
             refused = _session_result(error=f"Claude review unavailable: {exc}")
             refused.dispatched = False
@@ -257,7 +257,7 @@ def run_claude_session(
         try:
             if not read_only or not direct or base_url or bare:
                 raise ValueError("Subscription-only review requires read-only direct Claude without bare mode.")
-            binary = preflight_subscription(env=env, cwd=cwd, deadline=expires, control_args=control_args)
+            binary = preflight_subscription(env=env, cwd=cwd, deadline=expires, control_args=control_args, model=model)
             child_billing_mode = "subscription_quota"
         except Exception as exc:
             refused = _session_result(error=f"Subscription review unavailable: {exc}")
