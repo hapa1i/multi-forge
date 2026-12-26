@@ -262,7 +262,12 @@ def _build_model_aliases(available: dict[str, ModelSpec]) -> dict[str, str]:
     """Return convenience aliases mapped to canonical workflow model names."""
     from forge.core.models.catalog import get_compact_name, get_default_model
 
-    aliases: dict[str, str] = {"gemini-3.1-pro": "gemini-3.1-pro-preview"}
+    aliases: dict[str, str] = {
+        "gemini-3.1-pro": "gemini-3.1-pro-preview",
+        "claude-opus-5-6": "claude-opus-5.6",
+        "claude-sonnet-5-6": "claude-sonnet-5.6",
+        "claude-haiku-5-5": "claude-haiku-5.5",
+    }
     for family in ("openai", "gemini", "deepseek", "minimax", "qwen", "glm", "kimi"):
         canonical = get_default_model(family, "opus")
         compact = get_compact_name(canonical)

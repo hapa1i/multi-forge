@@ -265,10 +265,15 @@ class TestRunMultiReviewE2E:
         assert len(plain) == 1
         assert all("ping" in text for text in stdin_texts)
 
-    def test_december_claude_workers_pin_each_native_tier(self, mock_claude_workspace: ContainerLike) -> None:
+    @pytest.mark.parametrize(
+        "workers",
+        ["claude-opus-5.6,claude-sonnet-5.6,claude-haiku-5.5", "claude-opus-5-6,claude-sonnet-5-6,claude-haiku-5-5"],
+    )
+    def test_december_claude_workers_pin_each_native_tier(
+        self, mock_claude_workspace: ContainerLike, workers: str
+    ) -> None:
         result = mock_claude_workspace.exec(
-            "cd /workspace && forge workflow panel --models claude-opus-5.6,claude-sonnet-5.6,claude-haiku-5.5 "
-            "-p 'ping' --timeout 5 --json",
+            f"cd /workspace && forge workflow panel --models {workers} -p 'ping' --timeout 5 --json",
             timeout=30,
         )
         assert result.returncode == 0, result.stderr

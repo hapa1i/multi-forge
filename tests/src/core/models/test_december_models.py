@@ -34,7 +34,10 @@ def test_claude_pins_are_explicit_across_transports(tier: str, version: str, def
     for alias in (worker, slug, f"{tier}-{version}", f"anthropic/{model}"):
         assert resolve_model_id(alias) == model
         assert normalize_model_route_request(alias).claude_tier == tier
-    pin = resolve_direct_model_pin(resolve_model_specs(worker)[0].model_id)
+    canonical, alias_worker = resolve_model_specs(f"{worker},{model}")
+    assert alias_worker.model_id == canonical.model_id == worker
+    assert alias_worker.effective_worker_id == model
+    pin = resolve_direct_model_pin(canonical.model_id)
     assert pin and pin.canonical_model == model
     for template in (
         "openrouter-anthropic",
@@ -98,16 +101,38 @@ def test_minimax_m4_requires_thinking() -> None:
     assert error.value.status_code == 400
 
 
+@pytest.mark.parametrize("tier", ["haiku", "sonnet", "opus"])
+def test_gemini_test_gateway_serves_helium_on_every_tier(tier: str) -> None:
+    snapshot = inspect_proxy_reference("litellm-gemini-test")
+    plan = plan_session_model_route("gemini-helium", explicit_proxy=snapshot, model_tier=tier)
+    assert plan.selected_model == "gemini/gemini-helium"
+    assert plan.selected_tier == tier
+
+
 @pytest.mark.parametrize("nested", [False, True])
-def test_haiku_explicit_off_survives_litellm_translation(nested: bool) -> None:
-    client = LiteLLMClient("anthropic/claude-haiku-5-5", provider="litellm_local")
+@pytest.mark.parametrize(
+    "model",
+    [
+        "anthropic/claude-haiku-5-5",
+        "claude-haiku-5-5[1m]",
+        "vertex_ai/claude-haiku-5-5",
+        "gateway/vertex_ai/Claude-Haiku-5.5[1m]",
+    ],
+)
+def test_haiku_explicit_off_survives_litellm_translation(model: str, nested: bool) -> None:
+    client = LiteLLMClient(model, provider="litellm_remote")
     extra = {"request_tag": "keep"}
     if nested:
         extra["reasoning_effort"] = "none"
     params = ModelHyperparameters(
-        reasoning_effort="high" if nested else "none", extra={"openai": {"extra_body": extra}}
+        reasoning_effort="high" if nested else "none",
+        temperature=0.5,
+        top_p=0.8,
+        extra={"openai": {"extra_body": extra}},
     )
     kwargs, observation = client._build_request_kwargs([], None, params)
+    assert kwargs["model"] == model
+    assert not {"temperature", "top_p"}.intersection(kwargs)
     assert "reasoning_effort" not in kwargs
     assert kwargs["extra_body"] == {"request_tag": "keep", "thinking": {"type": "disabled"}}
     assert (observation.applied, observation.wire) == ("disabled", "thinking.type")
