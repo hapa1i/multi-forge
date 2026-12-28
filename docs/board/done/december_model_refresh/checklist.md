@@ -1,13 +1,15 @@
 # December model refresh checklist
 
-Branch `codex/december-model-refresh` from `c9134c5d`. The eight pins are ready for review. Default changes are a
-separate decision.
+[PR #322](https://github.com/hapa1i/multi-forge/pull/322) merged into `main` as `6fa9d029` on December 28, 2026. The
+eight pins are opt-in. Tier defaults and the default review panel are unchanged.
 
 - [x] Register eight catalog entries, routes, template alternatives, and review workers.
 - [x] Verify Claude, Gemini and OpenAI native deployment metadata and request handling on pinned LiteLLM.
 - [x] Exercise the proxy, workflow and saved configuration paths and document migration and retention.
 - [x] Check the packaged wheel, unit and regression suites, hooks and board links.
-- [ ] Record the shipping revision and close out after merge.
+- [x] Verified that `6fa9d029` has the same tree as the tested PR head `044731a7`. Both Python CI lanes, the test
+  selection comparison and pre-commit passed. Reran 181 focused tests on `main` and checked the runtime, subprocess,
+  model selection, proxy, policy and workflow guides.
 
 | Test              | Fixture                         | Assertion                                                           | Test file                                          |
 | ----------------- | ------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------- |

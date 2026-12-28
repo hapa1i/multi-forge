@@ -11,6 +11,22 @@ Older entries are retained verbatim in [2026-09-01 through 2026-09-02](archive/c
 [2026-08-05 through 2026-08-14](archive/change_log_2026-08-05_to_2026-08-14.md), and
 [through 2026-08-04](archive/change_log_through_2026-08-04.md).
 
+## 2026-12-28
+
+### Add eight opt-in models for sessions and review workers
+
+Users can try new models without changing their tier defaults, review panel or saved configurations.
+
+- Added Claude Opus and Sonnet 5.6, Haiku 5.5, DeepSeek V4.1 Flash 1214, Qwen4 35B A3B, MiniMax M4, GPT-6.3 Astra and
+  Gemini Helium. The [selection guide](../end-user/model_selection.md#december-model-pins) covers provider routes,
+  retention limits and upgrades for saved proxies.
+- Preserved explicit Haiku thinking settings through LiteLLM and enforced native reasoning floors. Opus and Sonnet 5.6
+  reviewers require Claude Code 2.1.354 or later in the 2.x series.
+
+[PR #322](https://github.com/hapa1i/multi-forge/pull/322) merged as `6fa9d029`. Both Python CI lanes, 111 targeted
+integration tests and a clean wheel smoke test passed. The merged tree matched the tested revision and passed 181
+focused tests on `main`. [Completed checklist](done/december_model_refresh/checklist.md)
+
 ## 2026-12-02
 
 ### Preserve model selection during proxy recovery
