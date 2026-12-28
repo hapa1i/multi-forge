@@ -57,6 +57,10 @@ Unless you pass `-m`, the multi-model workflows use this built-in worker set:
 This default set is entirely Claude-backed. Add `-m codex` explicitly to run the runtime-native Codex worker. Codex
 selects its own model; Forge does not pass a model pin.
 
+The [December model pins](model_selection.md#december-model-pins) are also worker names. For example, run
+`forge workflow panel -p "Review the diff" -m claude-sonnet-5.6,qwen4-35b-a3b,gemini-helium` to try three of them
+without changing the default panel.
+
 `gpt-6.2-sol` is an explicit worker. The `gpt-6.2-astra-pro` and `gpt-6.2-sol-pro` workers use OpenRouter. Use versioned
 IDs such as `gpt-6-astra`, `gpt-6.1-sol`, or `gpt-6-astra-pro` for comparisons with older models. Existing OpenRouter
 proxies can forward explicit worker IDs. A LiteLLM backend needs a loaded Responses deployment for each standard model

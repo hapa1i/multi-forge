@@ -258,6 +258,7 @@ _FLASH_FIRST_GEMINI_ROUTES = (
 )
 _EXPECTED_WORKFLOW_ROUTES.update(
     {
+        "gpt-6.3-astra": _EXPECTED_WORKFLOW_ROUTES["gpt-6-astra"],
         "gpt-6.2-astra": _EXPECTED_WORKFLOW_ROUTES["gpt-6-astra"],
         "gpt-6.2-sol": _EXPECTED_WORKFLOW_ROUTES["gpt-6-astra"],
         "gpt-6.2-astra-pro": _OPENROUTER_GPT_ROUTES,
@@ -271,12 +272,16 @@ _EXPECTED_WORKFLOW_ROUTES.update(
         "gemini-4-carbon": _EXPECTED_WORKFLOW_ROUTES["gemini-3.1-pro-preview"],
         "gemini-4-argon": _EXPECTED_WORKFLOW_ROUTES["gemini-3.1-pro-preview"],
         "gemini-3.8-flash": _FLASH_FIRST_GEMINI_ROUTES,
+        "gemini-helium": _FLASH_FIRST_GEMINI_ROUTES,
         "gemini-4-hydrogen": _FLASH_FIRST_GEMINI_ROUTES,
         "deepseek-v4.1-flash": _EXPECTED_WORKFLOW_ROUTES["deepseek-v4-pro"],
+        "deepseek-v4.1-flash-1214": _EXPECTED_WORKFLOW_ROUTES["deepseek-v4-pro"],
         "deepseek-v4.1-flash-1017": _EXPECTED_WORKFLOW_ROUTES["deepseek-v4-pro"],
         "kimi-k3.1-pro": _EXPECTED_WORKFLOW_ROUTES["kimi-k3"],
+        "minimax-m4": _EXPECTED_WORKFLOW_ROUTES["minimax-m3"],
         "minimax-m3.1-flash": _EXPECTED_WORKFLOW_ROUTES["minimax-m3"],
         "deepseek-v4-pro-0813": _EXPECTED_WORKFLOW_ROUTES["deepseek-v4-pro"],
+        "qwen4-35b-a3b": _EXPECTED_WORKFLOW_ROUTES["qwen3.8-max"],
         "qwen3.8-flash": _EXPECTED_WORKFLOW_ROUTES["qwen3.8-max"],
         "qwen3.8-max-0902": _EXPECTED_WORKFLOW_ROUTES["qwen3.8-max"],
         "glm-5.4": _EXPECTED_WORKFLOW_ROUTES["glm-5.3"],
@@ -308,6 +313,9 @@ class TestDeriveModelRoutes:
         ("name", "model_ref"),
         [
             ("claude-opus", "claude-opus-5-5"),
+            ("claude-opus-5.6", "claude-opus-5-6"),
+            ("claude-sonnet-5.6", "claude-sonnet-5-6"),
+            ("claude-haiku-5.5", "claude-haiku-5-5"),
             ("claude-opus-5.5", "claude-opus-5-5"),
             ("claude-opus-5", "claude-opus-5"),
             ("claude-opus-4.6", "claude-opus-4-6"),

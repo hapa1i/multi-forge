@@ -6,6 +6,8 @@ from copy import deepcopy
 
 import pytest
 
+from forge.core.llm.clients.litellm import LiteLLMClient
+from forge.core.llm.types import ModelHyperparameters
 from forge.proxy import intercept
 from forge.proxy.reasoning import clamp_effort_to_supported
 
@@ -49,6 +51,21 @@ def test_native_floor_normalizes_upward_without_changing_translated_clamp() -> N
     assert result.mutation_record is not None
     assert result.mutation_record["mutations"][0]["effort_after"] == "max"
     assert clamp_effort_to_supported("xhigh", supported) == "high"
+
+
+def test_haiku_translated_off_and_native_floor_use_distinct_controls() -> None:
+    client = LiteLLMClient("vertex_ai/claude-haiku-5-5[1m]", provider="litellm_remote")
+    kwargs, _ = client._build_request_kwargs([], None, ModelHyperparameters(reasoning_effort="none"))
+    assert "reasoning_effort" not in kwargs
+    assert kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
+
+    body = _body("claude-haiku-5-5[1m]")
+    body.update(kwargs["extra_body"])
+    result = intercept.apply_override(body, reasoning_floor_effort="low")
+    assert body["output_config"] == {"effort": "low"}
+    assert body["thinking"] == {"type": "adaptive"}
+    assert result.mutation_record is not None
+    assert {item["target"] for item in result.mutation_record["mutations"]} == {"output_config.effort", "thinking.type"}
 
 
 def test_unknown_model_max_floor_remains_safely_rejected() -> None:

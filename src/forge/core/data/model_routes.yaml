@@ -62,6 +62,64 @@ models:
         source_id: litellm-openai-local
         template: litellm-openai-local
         model_ref: openai/gpt-6.2-astra
+  gpt-6.3-astra:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: codex-responses-local
+        template: codex-responses-local
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: litellm-remote
+        template: litellm-openai
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: litellm-openai-local
+        template: litellm-openai-codex-local
+        model_ref: openai/gpt-6.3-astra
+      - kind: proxy
+        source_id: litellm-openai-local
+        template: litellm-openai-local
+        model_ref: openai/gpt-6.3-astra
   gpt-6.2-sol:
     routes:
       - kind: proxy
@@ -1229,6 +1287,60 @@ models:
         source_id: litellm-gemini-local
         template: litellm-gemini-local
         model_ref: gemini/gemini-4-hydrogen
+  gemini-helium:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: google/gemini-helium
+      - kind: proxy
+        source_id: litellm-remote
+        template: litellm-gemini
+        model_ref: vertex_ai/gemini-helium
+      - kind: proxy
+        source_id: litellm-gemini-local
+        template: litellm-gemini-flash-local
+        model_ref: gemini/gemini-helium
+      - kind: proxy
+        source_id: litellm-gemini-local
+        template: litellm-gemini-local
+        model_ref: gemini/gemini-helium
   gemini-3.8-flash:
     routes:
       - kind: proxy
@@ -1303,6 +1415,11 @@ models:
       - kind: direct
         runtime: claude_code
         model_ref: claude-opus-5-5
+  claude-opus-5-6:
+    routes:
+      - kind: direct
+        runtime: claude_code
+        model_ref: claude-opus-5-6
   claude-opus-5:
     routes:
       - kind: direct
@@ -1328,6 +1445,11 @@ models:
       - kind: direct
         runtime: claude_code
         model_ref: claude-sonnet-5-5
+  claude-sonnet-5-6:
+    routes:
+      - kind: direct
+        runtime: claude_code
+        model_ref: claude-sonnet-5-6
   claude-sonnet-5:
     routes:
       - kind: direct
@@ -1353,6 +1475,11 @@ models:
       - kind: direct
         runtime: claude_code
         model_ref: claude-haiku-4-5-20251001
+  claude-haiku-5-5:
+    routes:
+      - kind: direct
+        runtime: claude_code
+        model_ref: claude-haiku-5-5
   deepseek-v4.1-flash-1017:
     routes:
       - kind: proxy
@@ -1395,6 +1522,48 @@ models:
         source_id: openrouter
         template: openrouter-qwen
         model_ref: deepseek/deepseek-v4.1-flash-1017
+  deepseek-v4.1-flash-1214:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: deepseek/deepseek-v4.1-flash-1214
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: deepseek/deepseek-v4.1-flash-1214
   deepseek-v4.1-flash:
     routes:
       - kind: proxy
@@ -1755,6 +1924,48 @@ models:
         source_id: openrouter
         template: openrouter-openai-codex
         model_ref: qwen/qwen3.8-flash
+  qwen4-35b-a3b:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: qwen/qwen4-35b-a3b
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: qwen/qwen4-35b-a3b
   qwen3.8-max-0902:
     routes:
       - kind: proxy
@@ -1857,6 +2068,48 @@ models:
         source_id: openrouter
         template: openrouter-qwen
         model_ref: minimax/minimax-m3.1-flash
+  minimax-m4:
+    routes:
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-minimax
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-anthropic
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-deepseek
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-gemini-flash
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-glm
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-kimi
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-openai-codex
+        model_ref: minimax/minimax-m4
+      - kind: proxy
+        source_id: openrouter
+        template: openrouter-qwen
+        model_ref: minimax/minimax-m4
   minimax-m3:
     routes:
       - kind: proxy

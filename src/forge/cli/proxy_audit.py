@@ -148,12 +148,15 @@ def _mutation_rows(record: dict) -> list[tuple[str, str]]:
                 (f"{target} augment", f"{sys_before} -> {sys_after}  (+{mutation.get('augment_len')} chars{extra})")
             )
         elif action == "reasoning_pin":
-            rows.append(
-                (
-                    "thinking pin",
-                    f"{mutation.get('budget_before')} -> {mutation.get('budget_after')} tok (floor={mutation.get('effort_floor')})",
-                )
-            )
+            floor = mutation.get("effort_floor")
+            if target == "output_config.effort":
+                before = mutation.get("effort_before") or "unset"
+                rows.append(("effort pin", f"{before} -> {mutation.get('effort_after')} (floor={floor})"))
+            elif target == "thinking.type":
+                rows.append(("thinking mode", f"{mutation.get('thinking_before')} -> {mutation.get('thinking_after')}"))
+            else:
+                budget = f"{mutation.get('budget_before')} -> {mutation.get('budget_after')} tok"
+                rows.append(("thinking pin", f"{budget} (floor={floor})"))
         elif action == "strip":
             rows.append(
                 (f"{target} strip", f"{sys_before} -> {sys_after}  (stripped {mutation.get('stripped_count')})")

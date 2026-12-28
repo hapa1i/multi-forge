@@ -38,6 +38,13 @@ proxies can forward explicit Astra workflow workers without changing their tier 
 the Astra route. Before recreating the local LiteLLM adapter, back up its config outside `~/.forge/backends/litellm/`;
 see the saved-configuration upgrade procedure in `docs/end-user/proxy.md`.
 
+For the [December pins](../end-user/model_selection.md#december-model-pins), run
+`./scripts/test-integration.sh tests/integration/proxy/test_december_models.py tests/integration/proxy/test_effort_observation_e2e.py tests/integration/cli/test_workflow_integration.py tests/src/proxy/test_october_models_integration.py`.
+These tests use local upstreams and mock workers. Check the selected slug on both turns of a tool exchange, required
+ZDR, native Haiku disabled thinking and Helium levels. The offline deployment tests cover the Haiku 100,000-token
+boundary. The cost integration below also checks GPT-6.3 Astra Priority. Recheck account access, the
+[ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) and actual task quality before promoting a default.
+
 For GPT-6.2 pricing changes, run the offline deployment tests in `tests/src/backend/test_litellm_model_metadata.py`.
 Compare Astra and Sol at 272,000 and 272,001 prompt tokens with the same output length. Include cache reads and
 30-minute and 12-hour writes, check the gateway's response cost, and compare Ultrafast with Standard at each length. The

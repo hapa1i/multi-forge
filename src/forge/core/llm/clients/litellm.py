@@ -21,6 +21,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 
 from forge.core.effort_observation import AppliedEffort
 from forge.core.models.catalog import get_model_spec, model_exists
+from forge.core.models.model_reference import strip_transport_model_suffix
 from forge.runtime_config import get_runtime_config
 
 from ..credentials import CredentialManager
@@ -53,12 +54,12 @@ logger = logging.getLogger(__name__)
 # Direct providers (and surfaces that drop raw headers) don't set it → cost unavailable.
 LITELLM_COST_HEADER = "x-litellm-response-cost"
 
-# LiteLLM 1.102 special-cases "gemini-3" names only. For Gemini 4 it maps generic effort to unsupported
-# token budgets and leaves unsigned tool calls unsigned, so Forge sends the native thinking level and a
-# placeholder signature. A deployment may be addressed with or without a prefix.
-_GEMINI_4_MODELS = frozenset(
+# LiteLLM 1.102 special-cases "gemini-3" names only. For Gemini 4 and Helium it maps effort to
+# unsupported token budgets and leaves unsigned tool calls unsigned, so Forge sends the native thinking level and
+# a placeholder signature. A deployment may be addressed with or without a prefix.
+_NATIVE_THINKING_LEVEL_MODELS = frozenset(
     f"{prefix}{model}"
-    for model in ("gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon")
+    for model in ("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon")
     for prefix in ("gemini/", "vertex_ai/", "")
 )
 # The placeholder LiteLLM sends for unsigned Gemini 3 tool calls. Google also accepts it for Gemini 4.
@@ -424,11 +425,15 @@ class LiteLLMClient:
         hyperparams: ModelHyperparameters,
     ) -> tuple[dict[str, Any], AppliedEffort]:
         """Build the Chat Completions request and report its final effort parameter."""
-        kwargs = build_chat_completion_kwargs(self._model, messages, tools, hyperparams)
+        # Remote gateways can wrap a catalog ID in a deployment path and context suffix.
+        catalog_model = strip_transport_model_suffix(self._model)
+        if not model_exists(catalog_model):
+            catalog_model = catalog_model.split("/")[-1].lower()
+        kwargs = build_chat_completion_kwargs(self._model, messages, tools, hyperparams, catalog_model=catalog_model)
         effort_wire = "reasoning_effort"
         effort_dropped = False
 
-        if self._model in _GEMINI_4_MODELS:
+        if self._model in _NATIVE_THINKING_LEVEL_MODELS:
             _sign_unsigned_tool_steps(kwargs["messages"])
             # The native provider parameter preserves every cataloged thinking level.
             extra_body = dict(kwargs.get("extra_body") or {})
@@ -455,6 +460,16 @@ class LiteLLMClient:
 
         observation = applied_effort(kwargs, effort_wire)
         final_extra_body = kwargs.get("extra_body")
+        # LiteLLM drops reasoning_effort=none on Anthropic. Haiku 5.5 would resume adaptive thinking.
+        if observation.applied == "none" and model_exists(catalog_model):
+            spec = get_model_spec(catalog_model)
+            if "disabled" in (spec.thinking_modes or ()):
+                extra_body = dict(final_extra_body or {})
+                extra_body.pop("reasoning_effort", None)
+                kwargs.pop("reasoning_effort", None)
+                extra_body["thinking"] = {"type": "disabled"}
+                kwargs["extra_body"] = extra_body
+                observation = applied_effort(kwargs, "thinking.type")
         if effort_dropped and not (isinstance(final_extra_body, dict) and "reasoning_effort" in final_extra_body):
             observation = AppliedEffort(
                 applied=None,

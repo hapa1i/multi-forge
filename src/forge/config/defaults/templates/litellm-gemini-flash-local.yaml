@@ -23,12 +23,15 @@ proxy:
       opus: gemini/gemini-4-hydrogen
     model_alternatives:
       haiku:
+        gemini-helium: gemini/gemini-helium
         gemini-3.8-flash: gemini/gemini-3.8-flash
         gemini-3.7-flash: gemini/gemini-3.7-flash
       sonnet:
+        gemini-helium: gemini/gemini-helium
         gemini-3.8-flash: gemini/gemini-3.8-flash
         gemini-3.7-flash: gemini/gemini-3.7-flash
       opus:
+        gemini-helium: gemini/gemini-helium
         gemini-3.8-flash: gemini/gemini-3.8-flash
         gemini-3.7-flash: gemini/gemini-3.7-flash
     # All tiers use the same model with different reasoning levels.

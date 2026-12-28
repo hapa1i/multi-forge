@@ -614,7 +614,9 @@ class TestSessionStart:
             result = runner.invoke(main, ["session", "start", "sidecar-hooks", "--sidecar"])
 
         assert result.exit_code == 0, result.output
-        check_image.assert_called_once_with("forge-sidecar:latest", schema_version=2, reviewer=False)
+        check_image.assert_called_once_with(
+            "forge-sidecar:latest", schema_version=2, reviewer=False, reviewer_model=None
+        )
         assert json.loads((sidecar_home / "settings.json").read_text()) == get_sidecar_hook_settings()
         assert (sidecar_home / "settings.json").stat().st_mode & 0o777 == 0o600
         assert project_settings.read_bytes() == before_project

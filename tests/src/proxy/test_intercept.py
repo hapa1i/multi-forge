@@ -159,6 +159,51 @@ class TestApplyOverride:
         assert body["output_config"] == {"effort": "max", "future_key": "keep"}
         assert result.mutation_record is None
 
+    def test_haiku_native_efforts_exclude_translated_off(self):
+        body = self._body(model="claude-haiku-5-5", output_config={"effort": "none"}, thinking={"type": "disabled"})
+        original = deepcopy(body)
+        assert intercept._native_effort_support(body["model"]) == (
+            ("low", "medium", "high", "xhigh", "max"),
+            ("adaptive", "disabled"),
+        )
+        with pytest.raises(intercept.ReasoningOverrideError, match="effort 'none' is not supported"):
+            intercept.apply_override(body, reasoning_floor_effort="high", system_prompt_augment="never applied")
+        assert body == original
+
+    @pytest.mark.parametrize("before,after", [(None, "high"), ("low", "high"), ("high", "high"), ("max", "max")])
+    def test_haiku_floor_enables_adaptive_even_if_effort_already_sufficient(self, before, after):
+        thinking = {"type": "disabled", "future_key": "private value"}
+        output = {"format": {"type": "json_schema"}}
+        if before:
+            output["effort"] = before
+        body = self._body(
+            model="anthropic/claude-haiku-5.5[1m]",
+            thinking=thinking,
+            output_config=output,
+            temperature=0.3,
+            top_p=0.7,
+            top_k=10,
+        )
+        original = deepcopy(body)
+        result = intercept.apply_override(body, reasoning_floor_effort="high")
+        assert body["thinking"] == {**thinking, "type": "adaptive"}
+        assert thinking == original["thinking"]
+        assert body["output_config"] == {**original["output_config"], "effort": after}
+        assert not {"temperature", "top_p", "top_k"}.intersection(body)
+        assert body["messages"] == original["messages"]
+        records = result.mutation_record["mutations"]
+        assert "private value" not in str(records)
+        assert any(item["target"] == "thinking.type" for item in records)
+        assert any(item.get("removed_sampling_parameters") == ["temperature", "top_k", "top_p"] for item in records)
+        assert intercept.apply_override(body, reasoning_floor_effort="high").mutation_record is None
+
+    @pytest.mark.parametrize("floor", [None, "none", "disable"])
+    def test_haiku_disabled_thinking_survives_without_active_floor(self, floor):
+        body = self._body(model="claude-haiku-5-5", thinking={"type": "disabled"}, temperature=0.3)
+        original = deepcopy(body)
+        assert intercept.apply_override(body, reasoning_floor_effort=floor).mutation_record is None
+        assert body == original
+
     def test_adaptive_model_rejects_manual_thinking_budget(self):
         body = self._body(model="claude-fable-5-1", thinking={"type": "enabled", "budget_tokens": 10_000})
         original = dict(body)

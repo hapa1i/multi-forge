@@ -55,6 +55,11 @@ class TestBackendCLI:
         assert "model_list:" in content
         deployments = {entry["model_name"] for entry in yaml.safe_load(content)["model_list"]}
         assert {
+            "anthropic/claude-opus-5-6",
+            "anthropic/claude-sonnet-5-6",
+            "anthropic/claude-haiku-5-5",
+            "openai/gpt-6.3-astra",
+            "gemini/gemini-helium",
             "gemini/gemini-4-neon",
             "gemini/gemini-4-hydrogen",
             "gemini/gemini-4-carbon",
@@ -66,6 +71,9 @@ class TestBackendCLI:
     @pytest.mark.parametrize(
         ("provider", "prior", "current"),
         [
+            ("anthropic", "claude-sonnet-5-5", "claude-sonnet-5-6"),
+            ("gemini", "gemini-4-neon", "gemini-helium"),
+            ("openai", "gpt-6.2-astra", "gpt-6.3-astra"),
             ("gemini", "gemini-4-argon", "gemini-4-neon"),
             ("gemini", "gemini-4-carbon", "gemini-4-neon"),
             ("gemini", "gemini-3.8-flash", "gemini-4-hydrogen"),

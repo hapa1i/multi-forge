@@ -321,6 +321,13 @@ class TestConvertAnthropicToOpenai:
             "function": {"name": "Read"},
         }
 
+    @pytest.mark.parametrize("model", ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5-6"])
+    @pytest.mark.parametrize("choice", [{"type": "any"}, {"type": "tool", "name": "Read"}])
+    def test_adaptive_claude_refuses_forced_tool_choice(self, model: str, choice: dict[str, str]) -> None:
+        request = _make_request(tools=[_make_tool()], tool_choice=choice)
+        with pytest.raises(RequestConversionError, match="forced tool_choice"):
+            convert_anthropic_to_openai(request, provider="litellm", resolved_model=model)
+
     def test_tool_choice_none(self) -> None:
         request = _make_request(tools=[_make_tool()], tool_choice={"type": "none"})
         result = convert_anthropic_to_openai(request, provider="litellm")

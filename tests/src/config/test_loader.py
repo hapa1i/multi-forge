@@ -263,7 +263,9 @@ class TestLoadConfig:
         assert config.proxy.openrouter.tiers.opus == "anthropic/claude-opus-5.5"
         assert config.proxy.openrouter.base_url == "https://openrouter.ai/api/v1"
         assert config.proxy.openrouter.model_alternatives == {
+            "haiku": {"claude-haiku-5-5": "anthropic/claude-haiku-5.5"},
             "opus": {
+                "claude-opus-5-6": "anthropic/claude-opus-5.6",
                 "claude-opus-5": "anthropic/claude-opus-5",
                 "claude-fable-5-2": "anthropic/claude-fable-5.2",
                 "claude-fable-5-1": "anthropic/claude-fable-5.1",
@@ -272,6 +274,7 @@ class TestLoadConfig:
                 "claude-opus-4-6": "anthropic/claude-opus-4.6",
             },
             "sonnet": {
+                "claude-sonnet-5-6": "anthropic/claude-sonnet-5.6",
                 "claude-sonnet-5": "anthropic/claude-sonnet-5",
                 "claude-sonnet-4-6": "anthropic/claude-sonnet-4.6",
             },
@@ -284,13 +287,17 @@ class TestLoadConfig:
         flash = load_config(template="openrouter-gemini-flash")
 
         assert family.proxy.openrouter.tiers.haiku == "google/gemini-4-hydrogen"
-        assert family.proxy.openrouter.model_alternatives["haiku"] == {"gemini-3.8-flash": "google/gemini-3.8-flash"}
+        assert family.proxy.openrouter.model_alternatives["haiku"] == {
+            "gemini-helium": "google/gemini-helium",
+            "gemini-3.8-flash": "google/gemini-3.8-flash",
+        }
         assert flash.proxy.openrouter.tiers == TierModels(
             haiku="google/gemini-4-hydrogen",
             sonnet="google/gemini-4-hydrogen",
             opus="google/gemini-4-hydrogen",
         )
-        legacy_flash_models = {
+        flash_alternatives = {
+            "gemini-helium": "google/gemini-helium",
             "gemini-2.5-flash": "google/gemini-2.5-flash",
             "gemini-3.5-flash": "google/gemini-3.5-flash",
             "gemini-3.6-flash": "google/gemini-3.6-flash",
@@ -298,7 +305,7 @@ class TestLoadConfig:
             "gemini-3.8-flash": "google/gemini-3.8-flash",
         }
         assert flash.proxy.openrouter.model_alternatives == {
-            tier: legacy_flash_models for tier in ("haiku", "sonnet", "opus")
+            tier: flash_alternatives for tier in ("haiku", "sonnet", "opus")
         }
 
     def test_openrouter_source_endpoint_resolves_from_env(self, monkeypatch: pytest.MonkeyPatch):
@@ -363,7 +370,9 @@ class TestLoadConfig:
             assert config.proxy.litellm.tiers.sonnet == "anthropic/claude-sonnet-5-5", template
             assert config.proxy.litellm.tiers.opus == "anthropic/claude-opus-5-5", template
             assert config.proxy.litellm.model_alternatives == {
+                "haiku": {"claude-haiku-5-5": "anthropic/claude-haiku-5-5"},
                 "opus": {
+                    "claude-opus-5-6": "anthropic/claude-opus-5-6",
                     "claude-opus-5": "anthropic/claude-opus-5",
                     "claude-fable-5-2": "anthropic/claude-fable-5-2",
                     "claude-fable-5-1": "anthropic/claude-fable-5-1",
@@ -372,6 +381,7 @@ class TestLoadConfig:
                     "claude-opus-4-6": "anthropic/claude-opus-4-6",
                 },
                 "sonnet": {
+                    "claude-sonnet-5-6": "anthropic/claude-sonnet-5-6",
                     "claude-sonnet-5": "anthropic/claude-sonnet-5",
                     "claude-sonnet-4-6": "anthropic/claude-sonnet-4-6",
                 },
@@ -1212,15 +1222,18 @@ class TestTemplateResolution:
         qwen = load_config(template="openrouter-qwen")
         assert qwen.proxy.openrouter.model_alternatives == {
             "haiku": {
+                "qwen4-35b-a3b": "qwen/qwen4-35b-a3b",
                 "qwen3.8-flash": "qwen/qwen3.8-flash",
             },
             "sonnet": {
+                "qwen4-35b-a3b": "qwen/qwen4-35b-a3b",
                 "qwen3.8-flash": "qwen/qwen3.8-flash",
                 "qwen3.7-plus": "qwen/qwen3.7-plus",
                 "qwen3.6-plus": "qwen/qwen3.6-plus",
                 "qwen3-coder": "qwen/qwen3-coder",
             },
             "opus": {
+                "qwen4-35b-a3b": "qwen/qwen4-35b-a3b",
                 "qwen3.8-flash": "qwen/qwen3.8-flash",
                 "qwen3.8-max-0902": "qwen/qwen3.8-max-0902",
                 "qwen3.7-max": "qwen/qwen3.7-max",
@@ -1266,11 +1279,13 @@ class TestTemplateResolution:
         minimax = load_config(template="openrouter-minimax")
         assert minimax.proxy.openrouter.model_alternatives == {
             "sonnet": {
+                "minimax-m4": "minimax/minimax-m4",
                 "minimax-m3.1-flash": "minimax/minimax-m3.1-flash",
                 "minimax-m2.7": "minimax/minimax-m2.7",
                 "minimax-m2.5": "minimax/minimax-m2.5",
             },
             "opus": {
+                "minimax-m4": "minimax/minimax-m4",
                 "minimax-m3.1-flash": "minimax/minimax-m3.1-flash",
                 "minimax-m2.7": "minimax/minimax-m2.7",
                 "minimax-m2.5": "minimax/minimax-m2.5",

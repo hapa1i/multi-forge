@@ -87,7 +87,7 @@ class TestSessionModelRoutePlanning:
     )
     @pytest.mark.parametrize(
         "model",
-        ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-5.6-sol"],
+        ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-5.6-sol"],
     )
     def test_current_gpt_templates_serve_astra_and_retained_sol(self, template: str, tier: str, model: str) -> None:
         snapshot = inspect_proxy_reference(template)
@@ -123,18 +123,23 @@ class TestSessionModelRoutePlanning:
         [
             ("openrouter-gemini", "google", "gemini-4-neon", "sonnet"),
             ("openrouter-gemini", "google", "gemini-4-carbon", "sonnet"),
+            ("openrouter-gemini", "google", "gemini-helium", "sonnet"),
             ("openrouter-gemini", "google", "gemini-4-hydrogen", "haiku"),
             ("openrouter-gemini", "google", "gemini-3.8-flash", "haiku"),
+            ("openrouter-gemini-flash", "google", "gemini-helium", "sonnet"),
             ("openrouter-gemini-flash", "google", "gemini-4-hydrogen", "sonnet"),
             ("openrouter-gemini-flash", "google", "gemini-3.8-flash", "sonnet"),
             ("litellm-gemini", "vertex_ai", "gemini-4-neon", "sonnet"),
             ("litellm-gemini", "vertex_ai", "gemini-4-carbon", "sonnet"),
+            ("litellm-gemini", "vertex_ai", "gemini-helium", "sonnet"),
             ("litellm-gemini", "vertex_ai", "gemini-4-hydrogen", "sonnet"),
             ("litellm-gemini", "vertex_ai", "gemini-3.8-flash", "sonnet"),
             ("litellm-gemini-local", "gemini", "gemini-4-neon", "sonnet"),
             ("litellm-gemini-local", "gemini", "gemini-4-carbon", "sonnet"),
+            ("litellm-gemini-local", "gemini", "gemini-helium", "sonnet"),
             ("litellm-gemini-local", "gemini", "gemini-4-hydrogen", "sonnet"),
             ("litellm-gemini-local", "gemini", "gemini-3.8-flash", "sonnet"),
+            ("litellm-gemini-flash-local", "gemini", "gemini-helium", "sonnet"),
             ("litellm-gemini-flash-local", "gemini", "gemini-4-hydrogen", "sonnet"),
             ("litellm-gemini-flash-local", "gemini", "gemini-3.8-flash", "sonnet"),
         ],

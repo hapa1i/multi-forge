@@ -80,14 +80,16 @@ def cost_proxy(
 
 
 @pytest.mark.parametrize(
-    ("model", "cap_usd", "expected_costs"),
+    ("model", "premium_tier", "cap_usd", "expected_costs"),
     [
-        ("openai/gpt-6.2-astra", 20, (6_518_400, 4_345_416, 13_036_248)),
-        ("openai/gpt-6.2-sol", 5, (1_629_600, 1_086_354, 3_259_062)),
+        ("openai/gpt-6.3-astra", "priority", 15, (4_345_600, 4_345_416, 8_690_832)),
+        ("openai/gpt-6.2-astra", "ultrafast", 20, (6_518_400, 4_345_416, 13_036_248)),
+        ("openai/gpt-6.2-sol", "ultrafast", 5, (1_629_600, 1_086_354, 3_259_062)),
     ],
 )
-def test_ultrafast_long_context_reaches_caps(
+def test_premium_long_context_reaches_caps(
     model: str,
+    premium_tier: str,
     expected_costs: tuple[int, int, int],
     cost_proxy: str,
     fake_litellm_openai: FakeOpenAIUpstream,
@@ -104,7 +106,7 @@ def test_ultrafast_long_context_reaches_caps(
     }
     monkeypatch.setattr(fake_litellm_openai, "response_usage", usage)
     initial_calls = len(fake_litellm_openai.requests)
-    cases = [(272_000, "ultrafast"), (272_001, "default"), (272_001, "ultrafast")]
+    cases = [(272_000, premium_tier), (272_001, "default"), (272_001, premium_tier)]
     total_micros = 0
     with httpx.Client(base_url=cost_proxy, timeout=30) as client:
         for (prompt_tokens, tier), expected_micros in zip(cases, expected_costs, strict=True):

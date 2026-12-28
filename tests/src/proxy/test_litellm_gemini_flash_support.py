@@ -35,7 +35,7 @@ PACKAGED_MODELS = (
     "gemini/gemini-3.8-flash",
     "vertex_ai/gemini-3.8-flash",
 )
-GEMINI_4_MODELS = ["gemini-4-argon", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"]
+NATIVE_LEVEL_MODELS = ["gemini-4-argon", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-helium"]
 
 
 def _installed_litellm_version() -> tuple[int, int, int]:
@@ -82,7 +82,7 @@ def test_gemini_38_has_offline_reasoning_tool_and_cost_metadata(model_key: str) 
     assert metadata["output_cost_per_reasoning_token"] > 0
 
 
-@pytest.mark.parametrize("model", GEMINI_4_MODELS)
+@pytest.mark.parametrize("model", NATIVE_LEVEL_MODELS)
 def test_gemini_4_metadata_override_is_still_needed(model: str) -> None:
     assert not {
         model,
@@ -95,7 +95,7 @@ def test_gemini_4_metadata_override_is_still_needed(model: str) -> None:
 
 
 @pytest.mark.parametrize("prefix", ["gemini/", ""])
-@pytest.mark.parametrize("model", GEMINI_4_MODELS)
+@pytest.mark.parametrize("model", NATIVE_LEVEL_MODELS)
 def test_registered_gemini_4_preserves_native_thinking_levels(model: str, prefix: str) -> None:
     config = yaml.safe_load(create_backend_config(adapter_type="litellm").read_text())
     entry = next(entry for entry in config["model_list"] if entry["model_name"] == f"{prefix}{model}")
@@ -158,7 +158,7 @@ def test_registered_gemini_4_preserves_native_thinking_levels(model: str, prefix
 
 
 @pytest.mark.parametrize("prefix", ["gemini/", ""])
-@pytest.mark.parametrize("model", GEMINI_4_MODELS)
+@pytest.mark.parametrize("model", NATIVE_LEVEL_MODELS)
 def test_registered_gemini_4_sends_system_instruction_and_signed_tool_history(model: str, prefix: str) -> None:
     config = yaml.safe_load(create_backend_config(adapter_type="litellm").read_text())
     entry = next(entry for entry in config["model_list"] if entry["model_name"] == f"{prefix}{model}")

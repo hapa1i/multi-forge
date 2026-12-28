@@ -9,7 +9,9 @@ import re
 import subprocess
 
 
-def require_sidecar_contract(image: str, *, schema_version: int, reviewer: bool) -> None:
+def require_sidecar_contract(
+    image: str, *, schema_version: int, reviewer: bool, reviewer_model: str | None = None
+) -> None:
     """Inspect the image without mounts, credentials, networking, or its entrypoint."""
     script = (
         "import os\n"
@@ -19,9 +21,13 @@ def require_sidecar_contract(image: str, *, schema_version: int, reviewer: bool)
         f"assert SCHEMA_VERSION >= {schema_version}, 'session schema is newer than the image'\n"
     )
     if reviewer:
+        from forge.core.reactive.reviewer_runtime import claude_reviewer_min_version
+
+        # Older images can still verify the baseline contract for unpinned or older reviewers.
+        model_arg = f", model={reviewer_model!r}" if claude_reviewer_min_version(reviewer_model) else ""
         script += (
             "from forge.core.reactive.reviewer_runtime import require_reviewer_runtime\n"
-            "require_reviewer_runtime(env=dict(os.environ), deadline=monotonic()+15)\n"
+            f"require_reviewer_runtime(env=dict(os.environ), deadline=monotonic()+15{model_arg})\n"
         )
     try:
         result = subprocess.run(

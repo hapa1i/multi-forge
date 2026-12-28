@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from forge.core.run_id import FORGE_LAUNCH_HEADER, mint_run_id
+from forge.proxy.runtime_truth import ProxyRuntimeTruth
 from tests.fixtures.proxy import allocate_ephemeral_port, kill_process
 from tests.integration.proxy.conftest import (
     _register_proxy_for_test,
@@ -25,6 +26,8 @@ pytestmark = pytest.mark.integration
 @pytest.fixture(
     scope="module",
     params=[
+        "helium",
+        "haiku-disabled",
         "neon",
         "hydrogen-openrouter",
         "carbon",
@@ -104,6 +107,8 @@ def effort_proxy(request, tmp_path_factory: pytest.TempPathFactory):
     thread.start()
     home = tmp_path_factory.mktemp(f"effort-{route}")
     template = {
+        "helium": "litellm-gemini",
+        "haiku-disabled": "litellm-anthropic",
         "neon": "litellm-gemini",
         "hydrogen-openrouter": "openrouter-gemini",
         "carbon": "litellm-gemini",
@@ -114,6 +119,8 @@ def effort_proxy(request, tmp_path_factory: pytest.TempPathFactory):
         "passthrough": "anthropic-passthrough",
     }[route]
     mapped = {
+        "helium": "vertex_ai/gemini-helium",
+        "haiku-disabled": "anthropic/claude-haiku-5-5",
         "neon": "vertex_ai/gemini-4-neon",
         "hydrogen-openrouter": "google/gemini-4-hydrogen",
         "carbon": "vertex_ai/gemini-4-carbon",
@@ -174,17 +181,28 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
     requests.clear()
     launch = mint_run_id()
     requested = "low" if route == "passthrough" else "max"
-    # Client max clamps to each Gemini 4 model's highest thinking level.
-    ceilings = {"neon": "xhigh", "hydrogen-openrouter": "xhigh", "carbon": "high", "carbon-openrouter": "high"}
+    # Client max clamps to each Gemini model's highest thinking level.
+    ceilings = {
+        "helium": "xhigh",
+        "neon": "xhigh",
+        "hydrogen-openrouter": "xhigh",
+        "carbon": "high",
+        "carbon-openrouter": "high",
+    }
     ceiling = ceilings.get(route)
     client_model = "claude-opus-4-6" if route == "passthrough" else "gemini-4-argon"
-    if ceiling is not None:
+    tier = "haiku" if route == "haiku-disabled" else "opus"
+    if route == "helium":
+        client_model = "gemini-helium"
+    elif ceiling is not None:
         client_model = f"gemini-4-{route.split('-')[0]}"
+    elif route == "haiku-disabled":
+        client_model = "claude-haiku-5-5"
     with httpx.Client(base_url=base_url, timeout=30) as client:
         assert client.get("/", params={"forge_launch": launch}).json()["runtime"]["effort"] == {}
         response = client.post(
             "/v1/messages",
-            headers={FORGE_LAUNCH_HEADER: launch, "X-Forge-Model-Tier": "opus", "X-Forge-Effort-Source": "client"},
+            headers={FORGE_LAUNCH_HEADER: launch, "X-Forge-Model-Tier": tier, "X-Forge-Effort-Source": "client"},
             json={
                 "model": client_model,
                 "max_tokens": 65_536 if ceiling is not None else 64,
@@ -194,13 +212,14 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
                 "stream": stream,
                 "thinking": {"type": "adaptive"},
                 "output_config": {"effort": requested},
+                **({"reasoning_effort": "none"} if route == "haiku-disabled" else {}),
                 "messages": [{"role": "user", "content": "hello"}],
                 "tools": [{"name": "Read", "input_schema": {"type": "object", "properties": {}}}],
             },
         )
         assert response.status_code == 200, response.text[:1000]
         assert "x-forge-launch" not in response.headers
-        observation = client.get("/", params={"forge_launch": launch}).json()["runtime"]["effort"]["opus"]
+        observation = ProxyRuntimeTruth(client.get("/", params={"forge_launch": launch}).json()).effort[tier]
         assert "effort" not in client.get("/").json()["runtime"]
         assert "effort" not in client.get("/", params={"forge_launch": "bad"}).json()["runtime"]
         assert client.get("/", params={"forge_launch": mint_run_id()}).json()["runtime"]["effort"] == {}
@@ -218,7 +237,13 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
     assert observation["client_model"] == client_model
     assert observation["requested"] == requested
     assert observation["opt_in"] is True
-    if route == "gpt5-tools":
+    if route == "haiku-disabled":
+        assert "reasoning_effort" not in upstream_body
+        assert upstream_body["thinking"] == {"type": "disabled"}
+        assert observation["wire"] == "thinking.type"
+        assert observation["resolved"] == "none"
+        assert observation["applied"] == "disabled"
+    elif route == "gpt5-tools":
         assert "reasoning_effort" not in upstream_body
         assert observation["wire"] == "dropped"
         assert observation["applied"] is None
@@ -226,6 +251,7 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
         assert observation["note"]
     else:
         wire = {
+            "helium": "thinkingConfig.thinkingLevel",
             "neon": "thinkingConfig.thinkingLevel",
             "hydrogen-openrouter": "reasoning.effort",
             "carbon": "thinkingConfig.thinkingLevel",
@@ -240,4 +266,34 @@ def test_reported_effort_matches_captured_outbound_request(effort_proxy, stream:
         assert observation["wire"] == wire
         assert observation["applied"] == value
         assert observation["source"] == ("override" if route == "passthrough" else "client")
-    assert observation["tier_source"] == ("request" if route == "passthrough" else "forge.model_tier_header")
+    assert observation["tier_source"] == (
+        "request" if route in {"passthrough", "haiku-disabled"} else "forge.model_tier_header"
+    )
+
+
+@pytest.mark.parametrize("effort_proxy", ["passthrough"], indirect=True, scope="module")
+@pytest.mark.parametrize("effort,expected", [("low", "high"), ("max", "max")])
+def test_native_haiku_floor_reactivates_thinking(effort_proxy, effort: str, expected: str) -> None:
+    base_url, _, requests = effort_proxy
+    requests.clear()
+    launch = mint_run_id()
+    with httpx.Client(base_url=base_url, timeout=30) as client:
+        response = client.post(
+            "/v1/messages",
+            headers={FORGE_LAUNCH_HEADER: launch},
+            json={
+                "model": "claude-haiku-5-5",
+                "max_tokens": 128,
+                "thinking": {"type": "disabled"},
+                "output_config": {"effort": effort},
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+        assert response.status_code == 200, response.text[:1000]
+        observation = ProxyRuntimeTruth(client.get("/", params={"forge_launch": launch}).json()).effort["haiku"]
+    assert len(requests) == 1
+    assert requests[0]["body"]["thinking"] == {"type": "adaptive"}
+    assert requests[0]["body"]["output_config"] == {"effort": expected}
+    assert observation["applied"] == expected
+    assert observation["source"] == "override"
+    assert "none" not in observation["supported"]

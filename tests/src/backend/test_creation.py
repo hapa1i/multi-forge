@@ -28,6 +28,7 @@ class TestCreateBackendConfig:
     @pytest.mark.parametrize(
         ("model_name", "upstream_model"),
         [
+            ("openai/gpt-6.3-astra", "openai/gpt-6.3-astra"),
             ("openai/gpt-6.2-astra", "openai/gpt-6.2-astra"),
             ("openai/gpt-6.2-sol", "openai/gpt-6.2-sol"),
             ("openai/gpt-6-astra", "openai/gpt-6-astra"),
@@ -59,6 +60,7 @@ class TestCreateBackendConfig:
     @pytest.mark.parametrize(
         "model_name",
         [
+            "openai/gpt-6.3-astra",
             "openai/gpt-6.2-astra",
             "openai/gpt-6.2-sol",
             "openai/gpt-6.1-sol",
@@ -80,6 +82,8 @@ class TestCreateBackendConfig:
     @pytest.mark.parametrize(
         ("model_name", "upstream_model"),
         [
+            ("gemini/gemini-helium", "gemini/gemini-helium"),
+            ("gemini-helium", "gemini/gemini-helium"),
             ("gemini/gemini-4-hydrogen", "gemini/gemini-4-hydrogen"),
             ("gemini-4-hydrogen", "gemini/gemini-4-hydrogen"),
             ("gemini/gemini-3.8-flash", "gemini/gemini-3.8-flash"),
@@ -109,6 +113,9 @@ class TestCreateBackendConfig:
     @pytest.mark.parametrize(
         "model_name",
         [
+            "anthropic/claude-haiku-5-5",
+            "anthropic/claude-sonnet-5-6",
+            "anthropic/claude-opus-5-6",
             "anthropic/claude-haiku-4-5",
             "anthropic/claude-sonnet-5-5",
             "anthropic/claude-sonnet-5",

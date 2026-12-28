@@ -123,6 +123,22 @@ def test_audit_diff_shows_drift_and_mutation():
     assert "thinking pin" in result.output  # reasoning pin rendered
 
 
+def test_audit_diff_distinguishes_native_effort_and_thinking_mode():
+    from forge.proxy.intercept import apply_override
+
+    body = {"model": "claude-haiku-5-5", "thinking": {"type": "disabled"}, "messages": []}
+    result = apply_override(body, reasoning_floor_effort="high")
+    assert result.mutation_record is not None
+    audit_logger.write_mutation_record(
+        request_id="r", proxy_id="audit-test", route=ROUTE, mutation=result.mutation_record
+    )
+    diff = CliRunner().invoke(proxy, ["audit", "diff", "--period", "all"])
+    assert diff.exit_code == 0
+    assert "unset -> high" in diff.output
+    assert "disabled -> adaptive" in diff.output
+    assert "None -> None" not in diff.output
+
+
 def test_audit_diff_json():
     _write_mutation()
     result = CliRunner().invoke(proxy, ["audit", "diff", "--period", "all", "--json"])

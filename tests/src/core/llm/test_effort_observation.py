@@ -161,6 +161,15 @@ def _response(request: httpx.Request, body: dict[str, Any]) -> httpx.Response:
         ),
         pytest.param(
             EffortCase(
+                model="vertex_ai/claude-haiku-5-5[1m]",
+                params=ModelHyperparameters(reasoning_effort="none"),
+                observation=AppliedEffort("disabled", "thinking.type"),
+                body={"thinking": {"type": "disabled"}},
+            ),
+            id="haiku-remote-explicit-off",
+        ),
+        pytest.param(
+            EffortCase(
                 model="gemini/gemini-4-argon",
                 observation=AppliedEffort("medium", "thinkingConfig.thinkingLevel"),
                 body={
@@ -263,7 +272,8 @@ async def test_effort_matches_final_sdk_body(case: EffortCase, stream: bool) -> 
     assert order == ["dispatch", "effort", "io"]
     assert len(bodies) == 1
     body = bodies[0]
-    assert {key: body[key] for key in ("reasoning_effort", "reasoning", "thinkingConfig") if key in body} == case.body
+    controls = ("reasoning_effort", "reasoning", "thinkingConfig", "thinking")
+    assert {key: body[key] for key in controls if key in body} == case.body
     assert "on_effort_applied" not in body
     assert "on_provider_dispatch" not in body
     assert (case.params.model_dump() if case.params is not None else None) == before

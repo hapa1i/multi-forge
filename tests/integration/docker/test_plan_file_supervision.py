@@ -199,7 +199,8 @@ esac
 
 
 @pytest.mark.parametrize("runtime", ["claude_code", "codex"])
-def test_plan_only_configuration_and_hook_review(forge_workspace: ContainerLike, runtime):
+@pytest.mark.parametrize("model,version", [("sonnet", "2.1.291"), ("claude-sonnet-5-6", "2.1.354")])
+def test_plan_only_configuration_and_hook_review(forge_workspace: ContainerLike, runtime, model, version):
     """Both real hook adapters register a plan-only supervisor; the reviewer is deterministic here."""
     workspace = forge_workspace
     workspace.exec("rm -f /tmp/b1-review-prompt")
@@ -210,19 +211,20 @@ def test_plan_only_configuration_and_hook_review(forge_workspace: ContainerLike,
         workspace,
         "/usr/local/bin/claude",
         """#!/bin/bash
-if [ "$1" = "--version" ]; then echo '2.1.291 (Claude Code)'; exit 0; fi
+if [ "$1" = "--version" ]; then echo 'VERSION (Claude Code)'; exit 0; fi
 if [[ " $* " == *" --help "* ]]; then
   echo '--restricted --safe-mode --strict-mcp-config --disable-slash-commands --tools --allowedTools --setting-sources'
   exit 0
 fi
+printf '%s\n' "$@" >/tmp/b1-review-args
 cat >/tmp/b1-review-prompt
 printf '%s\n' '{"verdict":"divergent","confidence":0.99,"violations":[{"severity":"high","evidence":"wrong file","citations":["Only add greet.py"]}]}'
-""",
+""".replace("VERSION", version),
         mode=0o700,
     )
     configured = workspace.exec(
         "cd /workspace && FORGE_SESSION=plan-worker forge policy supervisor set --plan approved.md "
-        "--model sonnet --no-supervisor-proxy"
+        f"--model {model} --no-supervisor-proxy"
     )
     assert configured.returncode == 0, configured.stderr
     if runtime == "claude_code":
@@ -243,5 +245,7 @@ printf '%s\n' '{"verdict":"divergent","confidence":0.99,"violations":[{"severity
     _write(workspace, "/tmp/b1-payload.json", json.dumps(payload))
     result = workspace.exec(f"cd /workspace && FORGE_SESSION=plan-worker forge hook {hook} </tmp/b1-payload.json")
     assert workspace.file_exists("/tmp/b1-review-prompt"), result.stdout + result.stderr
+    args = workspace.read_file("/tmp/b1-review-args").splitlines()
+    assert args[args.index("--model") + 1] == model
     assert "Only add greet.py" in workspace.read_file("/tmp/b1-review-prompt")
     assert result.returncode == 2 or "deny" in result.stdout or "block" in result.stdout, result.stdout + result.stderr

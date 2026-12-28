@@ -12,7 +12,8 @@ from forge.core.models.model_reference import strip_transport_model_suffix
 # Fable 5.2 was checked separately on 2026-11-10. On 2026-11-19, Azure listed ZDR endpoints
 # for GPT-6.2 Astra/Sol, both Pro variants, and all six earlier GPT-6 Astra/Sol/Luna entries.
 # The slugs in the fallback map had no eligible endpoint at their last audit.
-# Request-level provider.zdr remains authoritative.
+# Keep explicit Opus 5.6 pins intact even without an eligible endpoint (2026-12-26).
+# OpenRouter evaluates provider.zdr with the account and guardrail retention settings.
 BUILTIN_OPENROUTER_ZDR_FALLBACKS = {
     "anthropic/claude-fable-5.2": "anthropic/claude-opus-5.5",
     "anthropic/claude-fable-5.1": "anthropic/claude-opus-5.5",
